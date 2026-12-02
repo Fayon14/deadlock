@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DEADLOCK — a 1v1 duel arena</title>
+<meta name="description" content="A mind-game duel. Lock your stance, break your rival.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Sora:wght@300;400;600;800&display=swap" rel="stylesheet">
+<style>
+{{CSS}}
+</style></head>
+<body>
+<canvas id="bgfx"></canvas>
+
+<div id="whoami"><div class="pip" id="pip">?</div><span id="who"><b>guest</b> · sign in</span></div>
+
+<section id="scr-title" class="screen on">
+  <div class="titlebox">
+    <div class="logo">DEAD<em>LOCK</em><span>A DUEL DECIDED IN THE MIND</span></div>
+    <nav class="menu">
+      <button class="btn primary" id="m-duel">Enter the arena <span class="k">LIVE</span></button>
+      <button class="btn" id="m-practice">Practice duel <span class="k">BOT</span></button>
+      <button class="btn ghost" id="m-ladder">Rankings</button>
+      <button class="btn ghost" id="m-settings">Settings</button>
+    </nav>
+  </div>
+</section>
+
+<section id="scr-lobby" class="screen">
+  <div class="lobbywrap">
+    <h2 class="cz">SUMMON A DUELIST</h2>
+    <div class="statline" id="lobby-stats"></div>
+    <div class="codebox" id="make-code"><div class="lbl">hold a challenge</div><div class="code" id="code-big">— — — —</div><div class="hint">send this code to a friend. the first to answer takes the arena.</div></div>
+    <div class="joinrow"><input id="code-in" maxlength="5" placeholder="CODE" autocomplete="off"><button class="btn" id="btn-join">Answer</button></div>
+    <div class="vs-status" id="queue-status"></div>
+    <button class="btn ghost" id="btn-queue">Quick match <span class="k">QUEUE</span></button>
+    <button class="btn ghost" id="btn-lobby-back">Back</button>
+  </div>
+</section>
+
+<section id="scr-duel" class="screen">
+  <div id="duelwrap">
+    <div id="hud">
+      <div class="side" id="side-l">
+        <div class="name"><span id="nl">—</span><span class="tier" id="tl"></span></div>
+        <div class="hpwrap"><div class="hpfill" id="hp-l"></div><span class="chip" id="hpn-l">100</span></div>
+        <div class="pips" id="pips-l"></div>
+        <div class="tells" id="tells-l"></div>
+      </div>
+      <div class="side right" id="side-r">
+        <div class="name"><span class="tier" id="tr"></span><span id="nr">—</span></div>
+        <div class="hpwrap"><div class="hpfill" id="hp-r"></div><span class="chip" id="hpn-r">100</span></div>
+        <div class="pips" id="pips-r"></div>
+        <div class="tells" id="tells-r"></div>
+      </div>
+    </div>
+    <div id="roundinfo"><div class="rn" id="rn">ROUND 1</div><div class="rt" id="rt">—</div></div>
+    <div id="stage"><canvas id="cv"></canvas><div id="vignette"></div><div id="floats"></div><div id="ban"></div><div id="flashfx"></div></div>
+    <div id="taunts"></div>
+    <div id="wheel"></div>
+  </div>
+</section>
+
+<section id="scr-end" class="screen">
+  <div class="verdict" id="verdict">VICTORY</div>
+  <div class="eloline" id="eloline"></div>
+  <div id="matchstats"></div>
+  <div class="menu" style="margin-top:24px;width:min(320px,80vw)">
+    <button class="btn primary" id="btn-rematch">Rematch</button>
+    <button class="btn ghost" id="btn-end-lobby">Back to the arena</button>
+  </div>
+</section>
+
+<section id="scr-ladder" class="screen">
+  <h2 class="cz">THE LADDER</h2>
+  <div id="ladderrows"></div>
+  <button class="btn ghost" style="margin-top:18px" id="btn-ladder-back">Back</button>
+</section>
+
+<section id="scr-settings" class="screen">
+  <h2 class="cz">SETTINGS</h2>
+  <div class="setrow"><label>Master volume</label><input type="range" id="set-vol" min="0" max="100" value="70"></div>
+  <div class="setrow"><label>Ember density</label><div class="seg" id="set-q"><div data-q="low">LOW</div><div data-q="med" class="on">MEDIUM</div><div data-q="high">HIGH</div></div></div>
+  <div class="setrow"><label>Show stance hints</label><div class="seg" id="set-hints"><div data-h="1" class="on">ON</div><div data-h="0">OFF</div></div></div>
+  <div style="max-width:min(460px,92vw);color:var(--dim);font-size:.78rem;line-height:1.7" id="hintbox"></div>
+  <button class="btn ghost" style="margin-top:8px" id="btn-settings-back">Back</button>
+</section>
+
+<div class="modal" id="auth">
+  <div class="card">
+    <h2 class="cz" id="auth-title">CARVE YOUR NAME</h2>
+    <div class="sub" id="auth-sub">create an account. a username and password is all it takes.</div>
+    <input id="a-user" placeholder="username" maxlength="16" autocomplete="username">
+    <input id="a-pass" type="password" placeholder="password" autocomplete="current-password">
+    <div class="err" id="a-err"></div>
+    <button class="btn primary" style="justify-content:center" id="a-go">Enter</button>
+    <div class="alt" id="a-alt"></div>
+  </div>
+</div>
+
+<div id="conn"><div class="msg"><div class="t1" id="conn-t">AWAITING OPPONENT<span class="dots"></span></div><div class="t2" id="conn-s">the arena is waking</div></div></div>
+<div id="toast"></div>
+<div id="foot">DEADLOCK · lock in · read your rival · first to three rounds</div>
+
+<script>
+{{JS}}
+</script>
+</body></html>

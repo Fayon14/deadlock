@@ -1,0 +1,7 @@
+worker.built.js
+index.html
+staged-worker.js
+*.zip
+duelsim.py
+test*.js
+*.log
