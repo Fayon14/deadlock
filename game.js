@@ -5,57 +5,7 @@ const $$ = s => [...document.querySelectorAll(s)];
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd = (a,b)=>a+Math.random()*(b-a);
 
-const STANCE_DEFS = [
-  {id:"STRIKE", name:"Strike", cost:0, beats:["FEINT","BREAK"], icon:'<svg viewBox="0 0 24 24"><path d="M12 3 L12 15 M8 15 L16 15 M9 19 L15 19"/></svg>', desc:"A clean cut. Punishes feints and breaks."},
-  {id:"LUNGE", name:"Lunge", cost:3, beats:["GUARD","BREAK"], icon:'<svg viewBox="0 0 24 24"><path d="M4 12 L16 12 M16 8 L20 12 L16 16 M4 9 L4 15"/></svg>', desc:"Heavy thrust. Smashes guard. Costs charge."},
-  {id:"GUARD", name:"Guard", cost:0, beats:["STRIKE","DASH"], icon:'<svg viewBox="0 0 24 24"><path d="M12 3 L19 6 L19 12 C19 17 15 20 12 21 C9 20 5 17 5 12 L5 6 Z"/></svg>', desc:"Rising shield. Turns blades aside, counters strikers."},
-  {id:"FEINT", name:"Feint", cost:0, beats:["GUARD","LUNGE"], icon:'<svg viewBox="0 0 24 24"><path d="M6 14 C9 9 13 9 16 12 M16 12 C13 15 9 15 6 14 M14 6 L18 6"/></svg>', desc:"A false step. Baits guards and eats lunges."},
-  {id:"DASH", name:"Dash", cost:0, beats:["STRIKE","LUNGE"], icon:'<svg viewBox="0 0 24 24"><path d="M3 12 L14 12 M11 8 L15 12 L11 16 M17 7 L21 12 L17 17"/></svg>', desc:"Slip past blades. Evades strikes and lunges."},
-  {id:"BREAK", name:"Break", cost:4, beats:["DASH","FEINT"], icon:'<svg viewBox="0 0 24 24"><path d="M12 4 L12 10 M7 13 L17 13 M9 18 L15 18 M12 20 L12 23"/></svg>', desc:"The ground itself. Catches dashers and feinters. Costs charge."}
-];
-const SDEF = Object.fromEntries(STANCE_DEFS.map(d=>[d.id,d]));
-const BEATS = Object.fromEntries(STANCE_DEFS.map(d=>[d.id,d.beats]));
-function beats(a,b){ return BEATS[a] && BEATS[a].includes(b); }
-function roundWinner(a,b){ if(a===b) return "draw"; return beats(a,b)?"a":"b"; }
-const COST = Object.fromEntries(STANCE_DEFS.map(d=>[d.id,d.cost]));
-const DMG = {STRIKE:16,LUNGE:26,GUARD:0,FEINT:0,DASH:0,BREAK:22};
-
-/* mirrors the worker: exact same arithmetic so p2p and poll resolve identically.
-   momentum rides on top: reads build the meter, a full meter fires RECKONING (doubled hit). */
-const RECK_AT = 6;
-const DMG_STANCES = ["STRIKE","LUNGE","BREAK"];
-function applyRound(s1,s2,hp1,hp2,c1,c2,w1,w2,m1,m2){
-  m1=m1||0; m2=m2||0;
-  let rk1 = m1>=RECK_AT, rk2 = m2>=RECK_AT, rkFired=null;
-  let d1=0,d2=0,nc1=1,nc2=1,nw1=0,nw2=0;
-  const w=roundWinner(s1,s2);
-  if(w==="draw"){ d1=5; d2=5; }
-  else if(w==="a"){
-    let dm = DMG[s1]||0;
-    if(rk1 && dm>0){ dm*=2; rkFired="a"; }
-    if(s1==="GUARD") d2=8; else if(s1==="FEINT") nc1+=2; else if(s1==="DASH") nc1+=1;
-    else d2=dm;
-    nw1=1;
-  } else {
-    let dm = DMG[s2]||0;
-    if(rk2 && dm>0){ dm*=2; rkFired="b"; }
-    if(s2==="GUARD") d1=8; else if(s2==="FEINT") nc2+=2; else if(s2==="DASH") nc2+=1;
-    else d1=dm;
-    nw2=1;
-  }
-  // momentum deltas
-  if(w==="draw"){ m1=Math.min(RECK_AT,m1+1); m2=Math.min(RECK_AT,m2+1); }
-  else {
-    const winS = w==="a"?s1:s2, loseS = w==="a"?s2:s1;
-    const perfect = DMG[loseS]>0; // their read punished a committed attack
-    const gain = perfect?3:2;
-    if(w==="a"){ m1=Math.min(RECK_AT,m1+gain); m2=Math.max(0,m2-2); }
-    else { m2=Math.min(RECK_AT,m2+gain); m1=Math.max(0,m1-2); }
-  }
-  return {d1,d2,h1:Math.max(0,hp1-d1),h2:Math.max(0,hp2-d2),
-    c1:Math.min(6,c1-COST[s1]+nc1), c2:Math.min(6,c2-COST[s2]+nc2),
-    w1:w1+nw1, w2:w2+nw2, w, m1, m2, rkFired};
-}
+/*__ENGINE__*/
 const tierOf = elo => elo>=1300?"PYRE-KING":elo>=1200?"INFERNO":elo>=1100?"FLARE":elo>=1000?"EMBER":elo>=900?"ASH":"CINDER";
 
 /* ============ global state ============ */
@@ -260,62 +210,421 @@ const NET = {
 function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; } }
 function seedToInt(hex){ let h=0; for(const c of hex){ h=(h*16 + parseInt(c,16))|0; } return h||1; }
 
-function newDuel(){
-  return {
-    round:1, hp1:100, hp2:100, c1:2, c2:2, w1:0, w2:0, m1:0, m2:0, rk1:false, rk2:false,
-    myPick:null, oppPick:null, resolved:false,
-    myHist:[], oppHist:[],
-    rng: mulberry32(seedToInt(G.match.seed||"deadlock")),
-    finished:false, startedAt:Date.now()
-  };
-}
+/* ===== v3 CARD DUEL subsystem (replaces stance wheel) ===== */
+const C = {
+  mode:null, mid:null, mySide:null,
+  phase:"idle", sel:[], deadline:0, timerIv:null, pollIv:null,
+  seenRound:0, finished:false, myLocked:false, animating:false,
+  botId:null, botDiff:1,
+  fastLock: /[?&]fast=1/.test(location.search) ? 6000 : LOCK_MS,
+  botMe:null, botOpp:null,
+};
+const ART = {
+  STRIKE:{g:"\u2694", bg:"linear-gradient(160deg,#3a1408,#120806)"},
+  LUNGE:{g:"\u27A4", bg:"linear-gradient(160deg,#43180a,#140806)"},
+  GUARD:{g:"\u26E8", bg:"linear-gradient(160deg,#20242a,#0b0d10)"},
+  FEINT:{g:"\u2727", bg:"linear-gradient(160deg,#332013,#120b07)"},
+  DASH:{g:"\u26A1", bg:"linear-gradient(160deg,#2b2313,#100d07)"},
+  BREAK:{g:"\u2604", bg:"linear-gradient(160deg,#4a1505,#150606)"},
+  SHARPEN:{g:"\u2726", bg:"linear-gradient(160deg,#33281a,#100c08)"},
+  SECOND_SLICE:{g:"\u2694", bg:"linear-gradient(160deg,#12314a,#070e14)"},
+  RIPOSTE:{g:"\u21A9", bg:"linear-gradient(160deg,#123148,#070d14)"},
+  BULWARK:{g:"\u26E8", bg:"linear-gradient(160deg,#14304a,#070d14)"},
+  POISONED_BLADE:{g:"\u2620", bg:"linear-gradient(160deg,#153a1c,#071409)"},
+  ADRENALINE:{g:"\u26A1", bg:"linear-gradient(160deg,#3a3212,#131006)"},
+  SLIPSTREAM:{g:"\u2248", bg:"linear-gradient(160deg,#2b3a12,#0d1306)"},
+  TWIN_FANG:{g:"\u27D0", bg:"linear-gradient(160deg,#2a1245,#0d0616)"},
+  VAMPIRIC:{g:"\u2697", bg:"linear-gradient(160deg,#45122a,#160711)"},
+  READ:{g:"\u25C9", bg:"linear-gradient(160deg,#22123a,#0b0616)"},
+  MIRROR:{g:"\u25CE", bg:"linear-gradient(160deg,#3a2c12,#130d06)"},
+  SIPHON:{g:"\u2B95", bg:"linear-gradient(160deg,#2c1245,#0e0616)"},
+  PHOENIX:{g:"\u2600", bg:"linear-gradient(160deg,#4a2605,#160c06)"},
+  RECK_SEAL:{g:"\u25C8", bg:"linear-gradient(160deg,#4a1a05,#160906)"},
+  BLADE_STORM:{g:"\u2734", bg:"linear-gradient(160deg,#451205,#160606)"},
+};
+function newDuel(){ return {round:1, anim:null}; }
 const myIdx = () => G.match.side==="p1" ? 1 : 2;
-function myHP(d){ return myIdx()===1 ? d.hp1 : d.hp2; }
-function oppHP(d){ return myIdx()===1 ? d.hp2 : d.hp1; }
-function myCharge(d){ return myIdx()===1 ? d.c1 : d.c2; }
-function oppCharge(d){ return myIdx()===1 ? d.c2 : d.c1; }
+function myState(){ return C.mode==="bot" ? C.botMe : null; }
 
+/* ---------- card DOM ---------- */
+function cardEl(id, mini){
+  const cd = CARDS[id], a = ART[id]||{g:"\u2726", bg:"#1a1210"};
+  const el = document.createElement("div");
+  el.className = "card r-"+cd.r + (mini?" mini":"");
+  el.dataset.id = id;
+  el.innerHTML = `<span class="ccost">${cd.c}</span><div class="cart" style="background:${a.bg}"><b>${a.g}</b></div>`
+    + `<span class="cname">${cd.n}</span><span class="cdesc">${cd.d}</span><span class="corder"></span>`;
+  return el;
+}
+function selCost(){ return C.sel.reduce((s,x)=>s+CARDS[x].c,0); }
+function canAfford(id){ return selCost()+CARDS[id].c <= energyNow(); }
+function energyNow(){ return C.mode==="bot" ? (C.botMe?C.botMe.energy:ENERGY) : (C.me?C.me.energy:ENERGY); }
+
+function renderHand(){
+  const wrap = $("#hand"); if(!wrap) return;
+  wrap.innerHTML = "";
+  const hand = C.mode==="bot" ? (C.botMe?C.botMe.hand:[]) : (C.me?C.me.hand:[]);
+  const n = hand.length, mid = (n-1)/2;
+  hand.forEach((id,i)=>{
+    const el = cardEl(id);
+    el.style.transform = `rotate(${(i-mid)*3.4}deg) translateY(${Math.abs(i-mid)*7}px)`;
+    const pickedAt = C.sel.indexOf(id);
+    if(pickedAt>=0){
+      el.classList.add("picked");
+      el.querySelector(".corder").textContent = pickedAt===0 ? "MAIN" : "S"+pickedAt;
+      el.style.transform += " translateY(-22px)";
+    } else if(!canAfford(id)){
+      el.classList.add("cant");
+    }
+    el.onclick = ()=>pickCard(id);
+    wrap.appendChild(el);
+  });
+  const en = energyNow();
+  $("#mypips").innerHTML = Array.from({length:Math.max(ENERGY,en)},(_,i)=>`<i class="${i<en?"on":""}"></i>`).join("");
+  const S = C.mode==="bot" ? C.botMe : C.me;
+  if(S && S.deck){ $("#deckme").textContent = S.deck.length; $("#discme").textContent = S.disc.length; }
+  $("#lockbtn").disabled = !(C.sel.length && C.phase==="lock");
+  $("#lockbtn").textContent = C.sel.length===0 ? "PICK A MAIN" : "LOCK IN \u26A1"+selCost();
+}
+function pickCard(id){
+  if(C.phase!=="lock" || C.animating) return;
+  const at = C.sel.indexOf(id);
+  if(at>=0){ C.sel.splice(at,1); AE.S.ui(); }
+  else {
+    if(C.sel.length>=3 || !canAfford(id)){ AE.S.ui(); return; }
+    C.sel.push(id); AE.S.ui();
+  }
+  renderHand();
+}
+
+/* ---------- HUD ---------- */
+function ringFill(el, m){
+  const deg = Math.round(360*clamp(m/RECK_AT,0,1));
+  el.style.background = m>0 ? `conic-gradient(#ff7a3d ${deg}deg, #2a1a12 ${deg}deg)` : "#2a1a12";
+  el.classList.toggle("armed", m>=RECK_AT);
+}
+function updateCardHud(view){
+  const S = C.mode==="bot" ? C.botMe : C.me;
+  const O = C.mode==="bot" ? C.botOpp : C.opp;
+  if(!S||!O) return;
+  const me1 = myIdx()===1;
+  const myHPv = me1?S.hp:O.hp, opHPv = me1?O.hp:S.hp;
+  const myM = me1?S.m:O.m, opM = me1?O.m:S.m;
+  const myW = me1?S.wins:O.wins, opW = me1?O.wins:S.wins;
+  $("#hp-l").style.width = clamp(myHPv,0,100)+"%";
+  $("#hp-r").style.width = clamp(opHPv,0,100)+"%";
+  $("#hpn-l").textContent = Math.max(0,Math.round(myHPv));
+  $("#hpn-r").textContent = Math.max(0,Math.round(opHPv));
+  ringFill($("#ring-l"), myM); ringFill($("#ring-r"), opM);
+  $("#ringv-l").textContent = myM; $("#ringv-r").textContent = opM;
+  pip($("#pips-l"), myW); pip($("#pips-r"), opW);
+  const flag = (el, S2)=>{
+    let h = "";
+    if(S2.poisonLeft>0) h += `<i class="fl poison" title="poisoned">poison ${S2.poisonLeft}</i>`;
+    if(S2.adrenaline>0) h += `<i class="fl adr" title="adrenaline">+${S2.adrenaline} next</i>`;
+    if(S2.phoenix) h += `<i class="fl phx" title="phoenix armed">phoenix</i>`;
+    el.innerHTML = h;
+  };
+  flag($("#flags-l"), me1?S:O); flag($("#flags-r"), me1?O:S);
+}
+function pip(w, n){ w.innerHTML = Array.from({length:3},(_,i)=>`<i class="${i<n?"on":""}"></i>`).join(""); }
+function setRoundLabels(){
+  $("#rn").textContent = "ROUND "+C.round;
+}
+function setTimer(t){
+  $("#rt").textContent = C.phase==="lock" ? Math.max(0,t).toFixed(1) : (C.phase==="resolve"?"\u2014":"\u2014");
+  $("#rt").classList.toggle("low", C.phase==="lock" && t<8);
+}
+function startTimer(){
+  clearInterval(C.timerIv);
+  const t0 = performance.now();
+  const win = C.mode==="bot" ? C.fastLock : Math.max(1000, (C.deadline||0)-Date.now());
+  C.timerIv = setInterval(()=>{
+    const left = (win - (performance.now()-t0))/1000;
+    setTimer(left);
+    if(left<=0){
+      clearInterval(C.timerIv);
+      if(C.phase==="lock" && !C.myLocked) autoLock();
+    }
+  }, 100);
+  setTimer(win/1000);
+}
+function resetDuelHud(){
+  $("#hp-l").style.width="100%"; $("#hp-r").style.width="100%";
+  $("#hpn-l").textContent="100"; $("#hpn-r").textContent="100";
+  ringFill($("#ring-l"),0); ringFill($("#ring-r"),0);
+  pip($("#pips-l"),0); pip($("#pips-r"),0);
+  $("#slot-me").innerHTML=""; $("#slot-opp").innerHTML="";
+  $("#flags-l").innerHTML=""; $("#flags-r").innerHTML="";
+  $("#hand").innerHTML=""; $("#mypips").innerHTML="";
+  $("#oppchip").classList.remove("on");
+}
+
+/* ---------- flow ---------- */
+function beginDuel(){
+  C.round=1; C.phase="intro"; C.sel=[]; C.seenRound=0; C.finished=false; C.myLocked=false;
+  G.duel = newDuel(); G.phase="intro";
+  $("#nl").textContent = G.me ? (G.me.disp||G.me.username) : "you";
+  $("#nr").textContent = G.opp ? G.opp.username : "THE WARDEN";
+  $("#tl").textContent = (G.me ? tierOf(G.me.elo) : "") + (streakTitle()?" \u00B7 "+streakTitle():"");
+  $("#tr").textContent = G.opp && G.mode!=="bot" ? tierOf(G.opp.elo||1000) : (G.mode==="bot"?"TRAINING":"");
+  resetDuelHud(); setRoundLabels();
+  banner(`ROUND 1`, subtitle());
+  setTimeout(()=>{ if(C.phase==="intro") roundStart(); }, 1400);
+}
+function subtitle(){
+  if(C.mode==="bot"){ const S=C.botMe,O=C.botOpp; if(S.wins===2&&O.wins===2) return "MATCH POINT FOR BOTH"; if(S.wins===2||O.wins===2) return "MATCH POINT"; }
+  else { if(C.me.wins===2&&C.opp.wins===2) return "MATCH POINT FOR BOTH"; if(C.me.wins===2||C.opp.wins===2) return "MATCH POINT"; }
+  return C.round===1 ? "BUILD YOUR PLAY \u00B7 READ YOUR RIVAL" : "45 SECONDS. BUILD YOUR PLAY.";
+}
+function roundStart(){
+  C.phase="lock"; C.sel=[]; C.myLocked=false; C.oppLocked=false;
+  G.phase="lock"; setRoundLabels(); setTimer(45);
+  $("#slot-me").innerHTML=""; $("#slot-opp").innerHTML="";
+  $("#beatword").textContent="";
+  renderHand(); startTimer();
+}
+function lockStanceFromPlay(){ /* noop, kept name-free */ }
+function autoLock(){
+  const S = C.mode==="bot" ? C.botMe : C.me;
+  let best=null, bc=-1;
+  for(const cid of new Set(S.hand)){ const c=CARDS[cid]; if(c && c.t==="stance" && c.c>bc){ bc=c.c; best=cid; } }
+  if(!best) best = S.hand[0];
+  C.sel=[best]; renderHand();
+  lockIn(true);
+}
+async function lockIn(isAuto){
+  if(C.phase!=="lock" || !C.sel.length) return;
+  const play = {main:C.sel[0], sups:C.sel.slice(1)};
+  C.phase="locking"; G.phase="locking"; clearInterval(C.timerIv);
+  C.myLocked=true; setTimer(0);
+  $("#oppchip").classList.add("on");
+  banner("", CARDS[play.main].n+" locked", false);
+  if(C.mode==="bot"){
+    setTimeout(()=>botResolve(play), 1200+Math.random()*3600);
+  } else {
+    try{
+      await API.call("/api/lock", {matchId:C.mid, main:play.main, sups:play.sups});
+    }catch(e){ toast(e.message||"Could not lock. Try again."); C.phase="lock"; C.myLocked=false; renderHand(); startTimer(); }
+  }
+}
+/* bot duel: local resolution with the shared engine */
+function botResolve(myPlay){
+  C.lastMains.push(myPlay.main);
+  const bot = botPlay(C.botOpp, {lastMains:C.lastMains});
+  const res = resolveRound(C.botMe, C.botOpp, myPlay, bot, Math.random);
+  const plays = {me:myPlay, opp:bot};
+  animateRound(res, plays, ()=>{ botAfterRound(res); });
+}
+function botAfterRound(res){
+  if(res.ko || C.botMe.wins>=3 || C.botOpp.wins>=3){
+    const iWon = res.ko===1 ? true : res.ko===2 ? false : C.botMe.wins>=3;
+    endDuel(iWon); return;
+  }
+  C.round++; beginRoundBot();
+}
+function beginRoundBot(){
+  C.phase="intro"; G.phase="intro";
+  setRoundLabels(); banner(`ROUND ${C.round}`, subtitle());
+  setTimeout(()=>{ if(C.phase==="intro") roundStart(); }, 1100);
+}
+/* ---------- animation driver ---------- */
+function animStance(id){ return id==="BLADE_STORM"?"LUNGE":id==="MIRROR"?"GUARD":id; }
+function animateRound(res, plays, onDone){
+  C.phase="resolve"; G.phase="resolve"; C.animating=true;
+  clearInterval(C.timerIv);
+  const ev = res.ev||[];
+  const e1 = res.e1||plays.me.main, e2 = res.e2||plays.opp.main;
+  const a1 = animStance(e1), a2 = animStance(e2);
+  const hurt = {1:(res.w!==2 && (ATK[e2]>0)), 2:(res.w!==1 && (ATK[e1]>0))};
+  G.duel.anim = {t0:performance.now(), s1:a1, s2:a2, w:res.w==="draw"?"draw":(res.w===1?"a":"b"), hurt};
+  /* reveal opp cards in the center slots */
+  const slotMe = $("#slot-me"), slotOpp = $("#slot-opp");
+  slotMe.innerHTML=""; slotOpp.innerHTML="";
+  const mine = cardEl(plays.me.main, true); slotMe.appendChild(mine);
+  for(const s of (plays.me.sups||[])) slotMe.appendChild(cardEl(s,true));
+  const theirs = cardEl(plays.opp.main, true); slotOpp.appendChild(theirs);
+  for(const s of (plays.opp.sups||[])) slotOpp.appendChild(cardEl(s,true));
+  slotMe.classList.add("on"); slotOpp.classList.add("on");
+  const cv=$("#cv"), W=cv.clientWidth, y=cv.clientHeight*0.74-55;
+  const windMap = {STRIKE:"whoosh", LUNGE:"swipe", DASH:"dashstep", BREAK:"slam"};
+  if(windMap[a1]) AE.S[windMap[a1]]();
+  if(a2!==a1 && windMap[a2]) setTimeout(()=>AE.S[windMap[a2]](), 120);
+  const tot = {1:0,2:0};
+  /* sequence events with delays */
+  let t = 700;
+  const beat = ev.find(x=>x.t==="beat");
+  setTimeout(()=>{ if(beat){ $("#beatword").textContent = beat.label.toUpperCase(); AE.S.ui(); } }, t);
+  t += 650;
+  const seq = [];
+  for(const x of ev){
+    if(x.t==="hit"){ seq.push(()=>{ 
+      const sideMe = x.side===myIdx();
+      tot[x.side]+=x.v;
+      if(x.chip){ AE.S.plate(); R.hitFx("clang", W/2, y); floatMsg(W/2+(sideMe?-60:60), y-40, "-"+x.v, sideMe); }
+      else {
+        const map = {STRIKE:"hit", LUNGE:"hitH", BREAK:"slam"};
+        const ws = x.side===1?a1:a2;
+        (AE.S[map[ws]]||AE.S.hit)();
+        R.hitFx(x.v>=24?"slam":"hit", W/2, y);
+        floatMsg(W/2+(sideMe?-60:60), y-40, "-"+x.v, sideMe);
+        if(x.v>=20) R.hitstop(90);
+        R.shake = Math.min(1.6, x.v/22);
+      }
+    }); t+=240; }
+    else if(x.t==="ptick"){ seq.push(()=>{ floatMsg(W/2+(x.side===myIdx()?-60:60), y-70, "-6 poison", x.side===myIdx()); AE.S.hit(); }); t+=180; }
+    else if(x.t==="rip"){ seq.push(()=>{ floatMsg(W/2+(x.by===myIdx()?60:-60), y-40, "RIPOSTE -"+x.v, x.by===myIdx()); AE.S.slam(); R.hitFx("hit", W/2, y); }); t+=260; }
+    else if(x.t==="heal"){ seq.push(()=>{ floatMsg(W/2+(x.side===myIdx()?-60:60), y-70, "+"+x.v, true); }); t+=180; }
+    else if(x.t==="reck"){ seq.push(()=>{ AE.S.reck(); R.hitFx("reck", W/2, y); banner(x.side===myIdx()?"RECKONING":"THEIR RECKONING", x.side===myIdx()?"your meter burns dry":"their meter burns dry"); }); t+=420; }
+    else if(x.t==="revive"){ seq.push(()=>{ banner("PHOENIX RISES", "back on your feet at 25"); AE.S.reck(); R.flash=0.7; }); t+=500; }
+    else if(x.t==="ko"){ seq.push(()=>{ R.flash=1; R.shake=1.6; AE.S.ko(); R.slowmo(900); }); t+=400; }
+  }
+  const flushHud = ()=>{ updateCardHud(); };
+  t = Math.max(t, 1350);
+  for(const fn of seq){ setTimeout(()=>{ fn(); flushHud(); }, t); t+=240; }
+  setTimeout(flushHud, t+60);
+  setTimeout(()=>{
+    G.duel.anim=null; slotMe.classList.remove("on"); slotOpp.classList.remove("on");
+    C.animating=false;
+    onDone && onDone();
+  }, t+900);
+  return t+900;
+}
+function showTaunt(i, mine){
+  const t = TAUNTS[Math.max(0,Math.min(TAUNTS.length-1,i))];
+  const cv=$("#cv");
+  floatMsg(cv.clientWidth*(mine?0.3:0.7), cv.clientHeight*0.35, "\u201C"+t+"\u201D", !mine);
+}
+/* ---------- bot brain (card-based) ---------- */
+function botPlay(B, human){
+  const id = C.botId||"warden", diff = C.botDiff||1;
+  const rng = Math.random;
+  const smart = id==="warden" ? 0.5+0.16*diff : id==="ronin" ? 0.35+0.1*diff : 0.75;
+  const hand = B.hand, en = B.energy;
+  const uniq = [...new Set(hand)];
+  const mains = uniq.filter(x=>CARDS[x].t==="stance");
+  const hist = (human.lastMains||[]).slice(-4);
+  const freq={}; for(const s of hist) freq[s]=(freq[s]||0)+1;
+  let main=null;
+  const countersOf = (target)=>mains.filter(s=>cardBeats(s,target));
+  if(hist.length && rng()<smart){
+    const target = id==="oracle" ? hist[hist.length-1] : Object.entries(freq).sort((a,b)=>b[1]-a[1])[0][0];
+    const cs = countersOf(target);
+    if(cs.length) main = cs[Math.floor(rng()*cs.length)];
+  }
+  if(!main && id==="ronin" && rng()<0.55){
+    const aggro = mains.filter(s=>ATK[s]);
+    if(aggro.length) main = aggro[Math.floor(rng()*aggro.length)];
+  }
+  if(!main && B.wins===2){
+    const fin = mains.filter(s=>ATK[s]);
+    if(fin.length && rng()<0.6) main = fin[Math.floor(rng()*fin.length)];
+  }
+  if(!main) main = mains[Math.floor(rng()*mains.length)];
+  const sups=[];
+  const sharpen = uniq.filter(x=>x==="SHARPEN");
+  if(sharpen.length && ATK[main] && CARDS[main].c+CARDS.SHARPEN.c<=en && rng()<(id==="oracle"?0.9:0.45+0.15*diff)) sups.push("SHARPEN");
+  return {main, sups};
+}
+/* ---------- live (worker-authoritative) ---------- */
+async function startOnlineMatch(matchId, side, seed){
+  G.match = {id:matchId, side, seed};
+  C.mode="live"; C.mid=matchId; C.mySide = side==="p1"?"s1":"s2";
+  showScreen("scr-duel");
+  showConn("THE ARENA OPENS", "drawing your hands");
+  await loadLiveState();
+  hideConn();
+  beginDuelLive();
+  startLivePoll();
+}
+async function loadLiveState(){
+  const v = await API.call(`/api/duel_state?matchId=${C.mid}&after=${C.seenRound}`, undefined, "GET");
+  applyLiveView(v);
+  return v;
+}
+function applyLiveView(v){
+  C.me = {hp:v.me.hp, m:v.me.m, wins:v.me.wins, hand:v.me.hand, energy:v.me.energy,
+    poisonLeft:v.me.poisonLeft, adrenaline:v.me.adrenaline, phoenix:v.me.phoenix,
+    deck:v.me.deckLeft?new Array(v.me.deckLeft).fill("_"):[], disc:new Array(v.me.discLeft).fill("_")};
+  C.opp = {hp:v.opp.hp, m:v.opp.m, wins:v.opp.wins, poisonLeft:v.opp.poisonLeft, handCount:v.opp.handCount};
+  C.deadline = v.deadline; C.round = v.round;
+  if(v.finished){ C.finished=true; }
+}
+function beginDuelLive(){
+  C.phase="intro"; G.phase="intro";
+  resetDuelHud(); setRoundLabels(); updateCardHud();
+  banner(`ROUND ${C.round}`, subtitle());
+  setTimeout(()=>{ if(C.phase==="intro") roundStart(); }, 1200);
+}
+function startLivePoll(){
+  clearInterval(C.pollIv);
+  C.pollIv = setInterval(async ()=>{
+    if(C.mode!=="live" || C.finished || C.animating || !G.me) return;
+    try{
+      const v = await API.call(`/api/duel_state?matchId=${C.mid}&after=${C.seenRound}`, undefined, "GET");
+      handleLiveView(v);
+    }catch(e){}
+  }, 1300);
+}
+async function handleLiveView(v){
+  for(const em of (v.emotes||[])){
+    if(em.seen) continue;
+    em.seen = true;
+    if(em.side!==C.mySide) showTaunt(em.i, false);
+  }
+  for(const r of (v.rounds||[])){
+    if(r.n<=C.seenRound) continue;
+    C.seenRound = r.n;
+    await new Promise(done=>animateRound({ev:r.ev, w:r.w, e1:null, e2:null, ko:null},
+      {me:r.plays.me, opp:r.plays.opp}, done));
+    C.me.hp = myIdx()===1?r.hp1:r.hp2;
+    C.opp.hp = myIdx()===1?r.hp2:r.hp1;
+    C.me.m = myIdx()===1?r.m1:r.m2; C.opp.m = myIdx()===1?r.m2:r.m1;
+    C.me.wins = myIdx()===1?r.w1:r.w2; C.opp.wins = myIdx()===1?r.w2:r.w1;
+    updateCardHud();
+  }
+  if(v.finished && !C.finished){
+    applyLiveView(v);
+    endDuel(v.winner===G.me.id);
+    return;
+  }
+  applyLiveView(v);
+  if(v.round > C.round){ C.round = v.round; roundStart(); }
+  else if(v.me.locked && C.phase==="lock"){
+    C.myLocked = true; C.phase = "locking"; G.phase = "locking";
+    $("#oppchip").classList.add("on"); renderHand(); clearInterval(C.timerIv);
+  }
+  else if(C.myLocked){ $("#oppchip").classList.add("on"); }
+  updateCardHud();
+}
+function stopLivePoll(){ clearInterval(C.pollIv); C.pollIv=null; }
+/* ---------- end ---------- */
+function endDuel(iWon){
+  C.phase="end"; G.phase="end"; C.finished=true;
+  clearInterval(C.timerIv); stopLivePoll();
+  G.lastWinner = iWon;
+  R.endFx = {t0:performance.now(), winnerSide: iWon?myIdx():(3-myIdx())};
+  bumpStreak(iWon);
+  const d = G.duel;
+  setTimeout(()=>showEnd(iWon), 1400);
+  if(C.mode==="bot"){ AE.S[iWon?"win":"lose"](); return; }
+  refreshProfile();
+}
+
+const TAUNTS = ["Dance for me.","Too slow.","Read you like a ledger.","Ember take you."];
 const BOTS = {
   warden:{name:"THE WARDEN", style:"Reads your habits and answers them. Three tiers of patience."},
   ronin:{name:"THE RONIN", style:"Pure aggression. Hunts your guard, never stops coming."},
   oracle:{name:"THE ORACLE", style:"Waits. Watches. Punishes every tell you show."},
 };
-const BOT = {
-  pick(){
-    const d=G.duel, id=G.botId||"warden";
-    const afford = STANCE_DEFS.filter(s=>s.cost<=d.c2).map(s=>s.id);
-    const freq={};
-    for(const s of d.myHist) freq[s]=(freq[s]||0)+1;
-    const ranked = Object.entries(freq).sort((a,b)=>b[1]-a[1]);
-    let smart;
-    if(id==="warden") smart = 0.5+0.16*G.botDiff;
-    else if(id==="ronin") smart = 0.35+0.1*G.botDiff;
-    else smart = 0.75;
-    let pick=null;
-    if(ranked.length && Math.random()<smart){
-      const target = id==="oracle" ? ranked[0][0] : ranked[Math.min(1,ranked.length-1)][0];
-      const counters = STANCE_DEFS.filter(s=>beats(s.id,target)&&afford.includes(s.id)).map(s=>s.id);
-      pick = counters.length ? counters[Math.floor(Math.random()*counters.length)] : null;
-    }
-    if(!pick) pick = afford[Math.floor(Math.random()*afford.length)];
-    if(id==="ronin"){
-      if(Math.random()<0.55){ const aggro=afford.filter(s=>DMG[s]>0); if(aggro.length) pick=aggro[Math.floor(Math.random()*aggro.length)]; }
-      if(d.w2===2){ const fin=afford.filter(s=>DMG[s]>0); if(fin.length) pick=fin[Math.floor(Math.random()*fin.length)]; }
-    }
-    if(id==="oracle" && d.myHist.length && Math.random()<0.5){
-      const lastMine=d.myHist[d.myHist.length-1];
-      const counters=STANCE_DEFS.filter(s=>beats(s.id,lastMine)&&afford.includes(s.id)).map(s=>s.id);
-      if(counters.length) pick=counters[Math.floor(Math.random()*counters.length)];
-    }
-    if(id==="warden" && d.w2===2 && Math.random()<0.5){ const aggro=afford.filter(s=>DMG[s]>0); if(aggro.length) pick=aggro[Math.floor(Math.random()*aggro.length)]; }
-    return pick;
-  }
-};
 function startBot(botId, diff){
   AE.S.ui();
-  G.mode="bot"; G.botId=botId; G.botDiff=diff||1;
-  G.match={id:null, side:"p1", seed:[...crypto.getRandomValues(new Uint8Array(4))].map(b=>b.toString(16).padStart(2,"0")).join("")};
+  C.mode="bot"; C.botId=botId; C.botDiff=diff||1; G.mode="bot";
+  G.match={id:null, side:"p1", seed:"deadlock"};
   G.opp={username:BOTS[botId].name, elo:1000};
+  C.lastMains=[];
+  C.botMe = freshSide(1, STARTER.slice(), Math.random);
+  C.botOpp = freshSide(2, STARTER.slice(), Math.random);
   showScreen("scr-duel"); resetDuelHud(); beginDuel();
 }
 function openBots(){
@@ -331,179 +640,16 @@ function openBots(){
   mk("ronin",1,"always aggressive"); mk("oracle",1,"always reading");
   showScreen("scr-bots");
 }
-async function startOnlineMatch(matchId, side, seed){
-  G.match = {id:matchId, side, seed};
-  showScreen("scr-duel"); showConn("THE ARENA OPENS", "finding your rival across the wire");
-  resetDuelHud();
-  await NET.attemptP2P(
-    ()=>{ G.mode="p2p"; hideConn(); beginDuel(); },
-    ()=>{ G.mode="poll"; hideConn(); toast("Direct link failed, dueling over the wire instead."); beginDuel(); }
-  );
-}
-function replayRounds(rows){
-  let hp1=100,hp2=100,c1=2,c2=2,w1=0,w2=0,m1=0,m2=0; const out=[];
-  for(const r of rows){ const x=applyRound(r.p1_stance,r.p2_stance,hp1,hp2,c1,c2,w1,w2,m1,m2);
-    out.push({hp1:x.h1,hp2:x.h2,c1:x.c1,c2:x.c2,w1:x.w1,w2:x.w2,m1:x.m1,m2:x.m2});
-    hp1=x.h1;hp2=x.h2;c1=x.c1;c2=x.c2;w1=x.w1;w2=x.w2;m1=x.m1;m2=x.m2; }
-  return out;
-}
-function startPollLoop(){
-  clearInterval(G.pollIv);
-  G.pollIv = setInterval(async ()=>{
-    const d=G.duel;
-    if(G.mode!=="poll" || !d || d.finished || G.screen!=="scr-duel") return;
-    try{
-      for(let page=0; page<3; page++){
-        const after = (d.serverRounds||[]).length;
-        const st = await API.call(`/api/state?matchId=${G.match.id}&after=${after}`, undefined, "GET");
-        if(st.match && st.match.winner){ d.serverWinner=st.match.winner; if(G.phase!=="end") endDuel(); return; }
-        if(!(st.rounds||[]).length) break;
-        d.serverRounds = (d.serverRounds||[]).concat(st.rounds);
-        if(st.rounds.length<6) break;
-      }
-      if(d.serverRounds && d.serverRounds.length){
-        d.serverOut = replayRounds(d.serverRounds);
-      }
-      if(d.serverOut && d.serverOut.length >= d.round && G.phase==="lock" && d.myPick && !d.resolved){
-        const row = d.serverRounds[d.round-1];
-        d.oppPick = G.match.side==="p1" ? row.p2_stance : row.p1_stance;
-        d.resolved = true; clearInterval(G.timer); G.timer=null;
-        resolvePhase(d.myPick, d.oppPick);
-      }
-    }catch(e){}
-  }, 1200);
-}
-function beginDuel(){
-  R.endFx=null; R.fs={1:R.newF(),2:R.newF()};
-  G.duel = newDuel();
-  buildWheel(); updateHud(); updateTells();
-  $("#nl").textContent = G.me ? G.me.username : "you";
-  $("#nr").textContent = G.opp ? G.opp.username : (G.mode==="bot" ? "THE WARDEN" : "???");
-  $("#tl").textContent = (G.me ? tierOf(G.me.elo) : "") + (streakTitle()?" · "+streakTitle():"");
-  $("#tr").textContent = G.opp && G.mode!=="bot" ? tierOf(G.opp.elo||1000) : (G.mode==="bot"?"TRAINING":"");
-  NET.onMessage = onPeerMessage;
-  if(G.mode==="poll") startPollLoop();
-  introPhase();
-}
-function resetDuel(){ R.endFx=null; R.fs={1:R.newF(),2:R.newF()}; G.duel=newDuel(); G.pendingRematch=false; buildWheel(); updateHud(); updateTells(); introPhase(); }
-
-function introPhase(){
-  G.phase="intro"; G.duel.myPick=null; G.duel.oppPick=null; G.duel.resolved=false;
-  setRoundLabels(); lockWheel(false);
-  banner(`ROUND ${G.duel.round}`, subtitle());
-  AE.S.tick();
-  setTimeout(()=>{ if(G.phase==="intro") lockPhase(); }, 1500);
-}
-function subtitle(){
-  const d=G.duel;
-  if(d.w1===2&&d.w2===2) return "MATCH POINT FOR BOTH";
-  if(d.w1===2||d.w2===2) return "MATCH POINT";
-  if(d.round===1) return "READ YOUR RIVAL";
-  return "";
-}
-function lockPhase(){
-  G.phase="lock"; lockWheel(true);
-  const d=G.duel; let t=10.0;
-  setTimer(t);
-  if(G.mode==="bot"){ setTimeout(()=>{ if(G.phase==="lock"){ d.oppPick=BOT.pick(); tryResolve(); } }, 900+Math.random()*3800); }
-  const iv = setInterval(()=>{
-    if(G.phase!=="lock"){ clearInterval(iv); return; }
-    t-=0.1; setTimer(Math.max(0,t));
-    if(t<=3.2 && Math.abs(t-Math.round(t))<0.05) AE.S.tick();
-    if(t<=0){
-      clearInterval(iv);
-      if(!d.myPick){ d.myPick = affordPick(); commitPick(d.myPick, true); }
-      if(G.mode==="bot" && !d.oppPick) d.oppPick = BOT.pick();
-      tryResolve();
-    }
-  },100);
-  G.timer=iv;
-}
-function affordPick(){
-  const d=G.duel, afford=STANCE_DEFS.filter(s=>s.cost<=myCharge(d));
-  return afford[Math.floor(d.rng()*afford.length)].id;
-}
-function setTimer(t){ $("#rt").textContent = G.phase==="lock" ? t.toFixed(1) : (G.phase==="resolve"?"—":Math.ceil(t||0)); }
-
-async function commitPick(stance, isAuto){
-  const d=G.duel;
-  d.myPick=stance; markWheel(stance);
-  AE.S.lock();
-  banner("", stance+" LOCKED", false);
-  if(G.mode==="p2p") NET.send({t:"stance", r:d.round, s:stance});
-  else if(G.mode==="poll"){
-    try{ await API.call("/api/move", {matchId:G.match.id, round:d.round, stance}); }
-    catch(e){ toast(e.message); }
-  }
-  tryResolve();
-}
-function tryResolve(){
-  const d=G.duel;
-  if(G.phase!=="lock" || !d.myPick || !d.oppPick || d.resolved) return;
-  d.resolved=true; clearInterval(G.timer); G.timer=null;
-  resolvePhase(d.myPick, d.oppPick);
-}
-function resolvePhase(mine, theirs){
-  G.phase="resolve"; lockWheel(false);
-  const d=G.duel;
-  const s1 = myIdx()===1?mine:theirs, s2 = myIdx()===1?theirs:mine;
-  let out;
-  if(G.mode==="bot"||G.mode==="p2p"){
-    out = applyRound(s1,s2,d.hp1,d.hp2,d.c1,d.c2,d.w1,d.w2);
-  }
-  const w = roundWinner(s1,s2); // a==p1
-  const iWon = w==="draw" ? null : (w==="a" ? myIdx()===1 : myIdx()!==1);
-  d.myHist.push(mine); d.oppHist.push(theirs);
-  // reveal cinematics
-  const seq = resolveAnim(s1, s2, w, out);
-  updateTells();
-  const finish = ()=>{
-    if(G.mode==="poll"){
-      if(d.serverOut && d.serverOut[d.round-1]){
-        const so=d.serverOut[d.round-1];
-        d.hp1=so.hp1; d.hp2=so.hp2; d.c1=so.c1; d.c2=so.c2; d.w1=so.w1; d.w2=so.w2;
-        if(so.m1!==undefined){ d.m1=so.m1; d.m2=so.m2; }
-      }
-    } else if(out){
-      d.hp1=out.h1; d.hp2=out.h2; d.c1=out.c1; d.c2=out.c2; d.w1=out.w1; d.w2=out.w2;
-      d.m1=out.m1; d.m2=out.m2;
-    }
-    updateHud();
-    if(d.hp1<=0||d.hp2<=0||d.w1>=3||d.w2>=3){ endDuel(); return; }
-    d.round++; introPhase();
-  };
-  setTimeout(finish, seq+260);
-}
-function onPeerMessage(msg){
-  if(!G.duel) return;
-  if(msg.t==="stance" && msg.r===G.duel.round){ G.duel.oppPick=msg.s; tryResolve(); }
-  else if(msg.t==="taunt"){ showTaunt(msg.n, false); }
-  else if(msg.t==="rematch"){ G.pendingRematch=true; toast("They want a rematch."); maybeRematchP2P(); }
-  else if(msg.t==="rematch_ok"){ G.pendingRematch=true; maybeRematchP2P(); }
-}
-function maybeRematchP2P(){
-  if(G.pendingRematch && G.phase==="end" && G.mode==="p2p"){ NET.send({t:"rematch_ok"}); resetDuel(); }
-}
-function endDuel(){
-  G.phase="end";
-  const d=G.duel;
-  const myDead = myHP(d)<=0, theirDead = oppHP(d)<=0;
-  let iWon = myDead&&!theirDead ? false : theirDead&&!myDead ? true : d.w1>=3&&d.w2<3 ? myIdx()===1 : d.w2>=3&&d.w1<3 ? myIdx()===2 : (myIdx()===1?d.hp1>=d.hp2:d.hp2>=d.hp1);
-  if(G.mode==="poll" && d.serverWinner) iWon = d.serverWinner===G.me.id;
-  G.lastWinner = iWon;
-  R.endFx = {t0:performance.now(), winnerSide: iWon?myIdx():(3-myIdx())};
-  bumpStreak(iWon);
-  clearInterval(G.pollIv);
-  showEnd(iWon);
-  if(G.mode==="bot"){ AE.S[iWon?"win":"lose"](); return; }
-  // report result: only p1 reports in p2p; poll mode already handled by worker
-  if(G.mode==="poll"){ refreshProfile(); return; }
-  if(G.match.side==="p1"){
-    const winner = iWon ? G.match.side : (G.match.side==="p1"?"p2":"p1");
-    const winnerId = iWon ? (G.match.side==="p1"?"p1":"p2") : (G.match.side==="p1"?"p2":"p1");
-    API.call("/api/result", {matchId:G.match.id, winner:winnerId}).catch(()=>{});
-  }
-  refreshProfile();
+function initDuel3(){
+  $("#lockbtn").onclick=()=>lockIn();
+  const pop=$("#emotepop");
+  $("#emotebtn").onclick=()=>{ AE.S.ui(); pop.classList.toggle("on"); };
+  pop.innerHTML = TAUNTS.map((t,i)=>`<button class="btn ghost" data-i="${i}">${t}</button>`).join("");
+  $$("#emotepop button").forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.i; pop.classList.remove("on");
+    showTaunt(i, true);
+    if(C.mode==="live" && C.mid) API.call("/api/emote", {matchId:C.mid, i}).catch(()=>{});
+  });
 }
 
 /* ============ renderer: arena + animated fighters ============ */
@@ -601,7 +747,7 @@ const R = {
       const st = side===1?d.anim.s1:d.anim.s2;
       const oppSt = side===1?d.anim.s2:d.anim.s1;
       const won = d.anim.w==="draw"?null:((d.anim.w==="a")==(side===1));
-      if(tt>=0.52 && won===false && (DMG[oppSt]>0 || oppSt==="BREAK")) return {act:"hurt", tt:tt-0.52};
+      if(tt>=0.52 && won===false && d.anim.hurt && d.anim.hurt[side]) return {act:"hurt", tt:tt-0.52};
       if(tt>=0.52 && won===null) return {act:"recoil", tt:tt-0.52};
       return {act:st, tt};
     }
@@ -816,45 +962,6 @@ const R = {
   }
 };
 
-function resolveAnim(s1,s2,w,out){
-  const d=G.duel; d.anim={t0:performance.now(), s1,s2,w};
-  const cv=$("#cv"); const W=cv.clientWidth, y=(cv.clientHeight)*0.74-55;
-  const myIdx1 = myIdx()===1;
-  const myS = myIdx1?s1:s2, opS = myIdx1?s2:s1;
-  banner(MAPNAME[myS], "vs  "+MAPNAME[opS]);
-  // windup sounds, once per distinct stance
-  const windMap = {STRIKE:"whoosh", LUNGE:"swipe", DASH:"dashstep"};
-  if(windMap[myS]) AE.S[windMap[myS]]();
-  if(opS!==myS && windMap[opS]) setTimeout(()=>AE.S[windMap[opS]](), 120);
-  const reckMine = out && out.rkFired==="a" && myIdx1;
-  const reckTheirs = out && out.rkFired==="b" && !myIdx1;
-  const IMPACT = 520;
-  setTimeout(()=>{
-    const res = w==="draw"?"draw":((w==="a")===myIdx1?"win":"loss");
-    if(reckMine){ banner("RECKONING", "your meter burns dry"); }
-    else if(reckTheirs){ banner("RECKONING", "their meter burns dry"); }
-    if(res==="draw"){ AE.S.swipe(); R.hitFx("swipe",W/2,y); }
-    else{
-      const winnerStance = res==="win"?myS:opS;
-      const loserStance = res==="win"?opS:myS;
-      if(winnerStance==="STRIKE"){
-        if(loserStance==="GUARD"){ AE.S.clang(); R.hitFx("clang",W/2,y); }
-        else { AE.S.hit(); R.hitFx("hit",W/2,y); }
-      } else if(winnerStance==="LUNGE"){
-        if(loserStance==="GUARD"){ AE.S.clangH(); R.hitFx("clang",W/2,y); }
-        else { AE.S.hitH(); R.hitFx("hit",W/2,y); }
-      } else if(winnerStance==="GUARD"){ AE.S.plate(); R.hitFx("clang",W/2,y); }
-      else if(winnerStance==="BREAK"){ AE.S.slam(); R.hitFx("slam",W/2,y); }
-      else { AE.S.swipe(); R.hitFx("swipe",W/2,y); }
-      const dmg = res==="win" ? (myIdx1?out.d2:out.d1) : (myIdx1?out.d1:out.d2);
-      if(dmg>0) floatMsg(W/2+rnd(-40,40), y-40, "-"+dmg, res==="win");
-    }
-    if(out && (out.rkFired)){ AE.S.reck(); R.hitFx("reck",W/2,y); }
-    if(out && (out.h1<=0||out.h2<=0)){ R.flash=1; R.shake=1.6; AE.S.ko(); R.slowmo(900); }
-  }, IMPACT);
-  return 1650;
-}
-const MAPNAME = {STRIKE:"STRIKE",LUNGE:"LUNGE",GUARD:"GUARD",FEINT:"FEINT",DASH:"DASH",BREAK:"BREAK"};
 function floatMsg(x,y,txt,good){
   const el=document.createElement("div"); el.className="floatmsg"; el.textContent=txt;
   el.style.left=x+"px"; el.style.top=y+"px"; if(good) el.style.color="#ffd9a0";
@@ -865,6 +972,7 @@ function floatMsg(x,y,txt,good){
 function showScreen(id){
   $$(".screen").forEach(s=>s.classList.remove("on"));
   $("#"+id).classList.add("on"); G.screen=id;
+  document.body.classList.toggle("induel", id==="scr-duel");
 }
 function showConn(t,s){ $("#conn-t").innerHTML=t+'<span class="dots"></span>'; $("#conn-s").textContent=s||""; $("#conn").classList.add("on"); }
 function hideConn(){ $("#conn").classList.remove("on"); }
@@ -873,75 +981,6 @@ function banner(t,s,pop=true){
   b.innerHTML = (t?`<div class="t">${t}</div>`:"") + (s?`<div class="s">${s}</div>`:"");
   b.classList.remove("pop"); if(pop && (t||s)){ void b.offsetWidth; b.classList.add("pop"); }
 }
-function setRoundLabels(){
-  $("#rn").textContent = "ROUND "+G.duel.round;
-  $("#rt").textContent = "—";
-}
-function buildWheel(){
-  const w=$("#wheel"); w.innerHTML="";
-  STANCE_DEFS.forEach((st,i)=>{
-    const el=document.createElement("div"); el.className="stance"; el.id="st-"+st.id;
-    el.innerHTML = `<span class="key">${i+1}</span>${st.icon}<span class="nm">${st.name}</span>` +
-      (st.cost?`<span class="cd">◆${st.cost}</span>`:"");
-    el.title = st.desc + (st.cost?` (costs ${st.cost} charge)`:"");
-    el.onclick = ()=>{ if(G.phase==="lock" && !el.classList.contains("dis")) commitPick(st.id,false); };
-    w.appendChild(el);
-  });
-  const taunts=TAUNTS; const tw=$("#taunts"); tw.innerHTML="";
-  taunts.forEach((t,i)=>{
-    const b=document.createElement("div"); b.className="taunt"; b.textContent=t; b.style.animationDelay=(i*0.06)+"s";
-    b.onclick=()=>{ showTaunt(i,true); if(G.mode==="p2p") NET.send({t:"taunt",n:i}); else if(G.mode==="poll") sendTauntPoll(i); };
-    tw.appendChild(b);
-  });
-}
-const TAUNTS = ["Dance for me.","Too slow.","Read you like a ledger.","Ember take you."];
-async function sendTauntPoll(i){
-  try{ await API.call("/api/signal",{matchId:G.match.id, to:G.match.side==="p1"?"p2":"p1", payload:{taunt:i}}); }catch(e){}
-}
-function showTaunt(i,mine){
-  const t=TAUNTS[i]||"…";
-  const cv=$("#cv");
-  floatMsg(cv.clientWidth*(mine?0.3:0.7), cv.clientHeight*0.4, "“"+t+"”", !mine);
-}
-function lockWheel(on){
-  $$("#wheel .stance").forEach(el=>{
-    if(!on){ el.classList.remove("dis"); return; }
-    const id=el.id.slice(3);
-    const d=G.duel;
-    el.classList.toggle("dis", SDEF[id].cost > myCharge(d));
-  });
-  $$("#wheel .stance").forEach(el=>el.classList.toggle("sel", el.id.slice(3)===G.duel.myPick));
-}
-function markWheel(id){ $$("#wheel .stance").forEach(el=>el.classList.toggle("sel", el.id.slice(3)===id)); }
-function updateHud(){
-  const d=G.duel; if(!d) return;
-  $("#hp-l").style.width = clamp(myHP(d),0,100)+"%";
-  $("#hp-r").style.width = clamp(oppHP(d),0,100)+"%";
-  $("#hpn-l").textContent = Math.round(myHP(d))+" ⭑"+Math.round(myCharge(d));
-  $("#hpn-r").textContent = Math.round(oppHP(d))+" ⭑"+Math.round(oppCharge(d));
-  const pip=(el,n,tot)=>{ el.innerHTML=""; for(let i=0;i<3;i++){ const p=document.createElement("div"); p.className="pipr "+(i<n?"won":(d.round-1>i?"lost":"")); el.appendChild(p);} };
-  pip($("#pips-l"), myIdx()===1?d.w1:d.w2);
-  pip($("#pips-r"), myIdx()===1?d.w2:d.w1);
-  const mom=(el,v)=>{ el.style.width=clamp(v/RECK_AT*100,0,100)+"%"; el.classList.toggle("armed", v>=RECK_AT); };
-  mom($("#mom-l"), myIdx()===1?d.m1:d.m2);
-  mom($("#mom-r"), myIdx()===1?d.m2:d.m1);
-  if(G.phase==="lock") lockWheel(true);
-}
-function updateTells(){
-  const d=G.duel; if(!d) return;
-  const draw=(el, arr)=>{
-    el.innerHTML="";
-    for(const s of arr.slice(-8)){
-      const t=document.createElement("div"); t.className="tell"; t.innerHTML=SDEF[s].icon; el.appendChild(t);
-    }
-  };
-  draw($("#tells-l"), d.myHist);
-  draw($("#tells-r"), d.oppHist);
-}
-function resetDuelHud(){ updateHud(); updateTells(); $("#hp-l").style.width="100%"; $("#hp-r").style.width="100%"; }
-
-/* ============ auth ============ */
-let authMode="register", authIntent=null;
 function openAuth(mode, intent){
   authMode=mode; authIntent=intent||null;
   $("#a-err").textContent="";
@@ -1060,12 +1099,12 @@ async function showEnd(iWon){
   showScreen("scr-end");
   $("#verdict").textContent = iWon?"VICTORY":"DOWNFALL";
   $("#verdict").className = "verdict "+(iWon?"win":"loss");
-  const rounds=d.round;
+    const myS = C.mode==="bot" ? C.botMe : C.me, opS = C.mode==="bot" ? C.botOpp : C.opp;
   $("#matchstats").innerHTML =
-    `<span><b>${rounds}</b> rounds</span>`+
-    `<span><b>${Math.round(myHP(d))}</b> hp left</span>`+
-    `<span><b>${d.oppHist.filter((s,i)=>roundWinner(s,d.myHist[i])==="b").length}</b> rounds they read you</span>`;
-  const before = G.me ? G.me.elo : null;
+    `<span><b>${Math.max(0,C.round-1)}</b> rounds</span>`+
+    `<span><b>${Math.max(0,Math.round(myS.hp))}</b> hp left</span>`+
+    `<span><b>${opS.wins}</b> rounds they took</span>`;
+const before = G.me ? G.me.elo : null;
   if(G.mode==="bot"){
     $("#eloline").innerHTML = `practice duel — no rank at stake. beat THE WARDEN in a real arena to earn it.`;
     return;
@@ -1084,9 +1123,7 @@ async function refreshProfile(){
   try{ const r=await API.call("/api/me",undefined,"GET"); if(r.signedIn){ G.me=r.profile; updateWhoami(); } }catch(e){}
 }
 $("#btn-rematch").onclick = ()=>{
-  if(G.mode==="bot"){ showScreen("scr-duel"); resetDuel(); return; }
-  if(G.mode==="p2p"){ NET.send({t:"rematch"}); G.pendingRematch=true; toast("Rematch offered. Waiting on them."); maybeRematchP2P(); return; }
-  // poll mode: re-queue
+  if(G.mode==="bot"){ startBot(G.botId, G.botDiff); return; }
   showScreen("scr-lobby"); openLobby(); startQueue();
 };
 
@@ -1107,7 +1144,7 @@ async function openLadder(){
     });
   }catch(e){ box.innerHTML=`<div class="lrow"><span class="un" style="color:var(--dim)">${e.message}</span></div>`; }
 }
-const HINTS = STANCE_DEFS.map(s=>`<b>${s.name}</b> beats ${s.beats.join(" and ").toLowerCase()}${s.cost?`, costs ${s.cost} charge`:""}. ${s.desc}`).join("<br>");
+const HINTS = Object.values(CARDS).map(c=>`<b>${c.n}</b> (${c.c} energy, ${c.r}): ${c.d}`).join("<br>");
 $("#hintbox").innerHTML = HINTS;
 function initSettings(){
   const v=+(localStorage.getItem("dl_vol")??70); $("#set-vol").value=v; AE.setVolume(v/100);
@@ -1120,7 +1157,7 @@ function initSettings(){
     d.onclick=()=>{ localStorage.setItem("dl_hints",d.dataset.h); $$("#set-hints div").forEach(x=>x.classList.remove("on")); d.classList.add("on"); applyHints(); }; });
   applyHints();
 }
-function applyHints(){ const h=localStorage.getItem("dl_hints")??"1"; $$("#wheel .stance").forEach(e=>{ const k=e.querySelector(".key"); if(k) k.style.display=h==="1"?"":"none"; }); }
+function applyHints(){ const h=localStorage.getItem("dl_hints")??"1"; document.body.classList.toggle("nohints", h!=="1"); }
 function reEmber(){
   const q=localStorage.getItem("dl_q")||"med";
   const n=q==="low"?22:q==="high"?90:48;
@@ -1143,25 +1180,12 @@ $("#btn-end-lobby").onclick=()=>{ NET.reset(); clearInterval(G.pollIv); G.opp=nu
 $("#whoami").onclick=()=>{ if(G.me) signOut(); else openAuth("register"); };
 addEventListener("keydown",e=>{
   if(G.screen!=="scr-duel" || G.phase!=="lock") return;
-  const n=parseInt(e.key); if(n>=1&&n<=6){ const el=$$("#wheel .stance")[n-1]; if(el && !el.classList.contains("dis")) el.click(); }
+  if(e.key===" "||e.key==="Enter"){ e.preventDefault(); lockIn(); return; }
+  const n=parseInt(e.key); if(n>=1&&n<=5){ const el=$$("#hand .card")[n-1]; if(el && !el.classList.contains("cant")) el.click(); }
 });
-/* poll-mode taunt + incoming signal loop */
-setInterval(async ()=>{
-  if(G.mode==="poll" && G.match && G.duel && !G.duel.finished){
-    try{
-      const d=await API.call(`/api/signal?matchId=${G.match.id}&after=${NET.lastSig}`,undefined,"GET");
-      for(const s of (d.signals||[])){
-        NET.lastSig=Math.max(NET.lastSig,s.id);
-        const pl=JSON.parse(s.payload);
-        if(pl.taunt!==undefined) showTaunt(pl.taunt,false);
-      }
-    }catch(e){}
-  }
-},1600);
-
 /* ============ boot ============ */
 (async function boot(){
-  R.init(); initSettings();
+  R.init(); initSettings(); initDuel3();
   addEventListener("pointerdown",()=>{ AE.ensure(); AE.ambient(); },{once:true});
   if(G.token){
     try{ const r=await API.call("/api/me",undefined,"GET");

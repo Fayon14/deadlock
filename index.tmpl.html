@@ -40,26 +40,44 @@
 
 <section id="scr-duel" class="screen">
   <div id="duelwrap">
-    <div id="hud">
-      <div class="side" id="side-l">
-        <div class="name"><span id="nl">—</span><span class="tier" id="tl"></span></div>
-        <div class="hpwrap"><div class="hpfill" id="hp-l"></div><span class="chip" id="hpn-l">100</span></div>
-        <div class="pips" id="pips-l"></div>
-        <div class="momrow"><span class="mlbl">MOMENTUM</span><div class="mombar"><div class="momfill" id="mom-l"></div></div></div>
-        <div class="tells" id="tells-l"></div>
+    <div id="scorebar">
+      <div class="sb-side left">
+        <div class="ring" id="ring-l"><b id="ringv-l">0</b></div>
+        <div class="sbcol">
+          <div class="sbname"><span id="nl">&mdash;</span><span class="tier" id="tl"></span></div>
+          <div class="hpwrap"><div class="hpfill" id="hp-l"></div><span class="chip" id="hpn-l">100</span></div>
+          <div class="winpips" id="pips-l"></div>
+          <div class="sbflags" id="flags-l"></div>
+        </div>
       </div>
-      <div class="side right" id="side-r">
-        <div class="name"><span class="tier" id="tr"></span><span id="nr">—</span></div>
-        <div class="hpwrap"><div class="hpfill" id="hp-r"></div><span class="chip" id="hpn-r">100</span></div>
-        <div class="pips" id="pips-r"></div>
-        <div class="momrow"><span class="mlbl">MOMENTUM</span><div class="mombar"><div class="momfill" id="mom-r"></div></div></div>
-        <div class="tells" id="tells-r"></div>
+      <div class="sb-mid">
+        <div class="sbround" id="rn">ROUND 1</div>
+        <div class="sbtimer" id="rt">&mdash;</div>
+        <div class="oppchip" id="oppchip">THEY LOCKED IN</div>
+      </div>
+      <div class="sb-side right">
+        <div class="sbcol">
+          <div class="sbname"><span class="tier" id="tr"></span><span id="nr">&mdash;</span></div>
+          <div class="hpwrap"><div class="hpfill" id="hp-r"></div><span class="chip" id="hpn-r">100</span></div>
+          <div class="winpips" id="pips-r"></div>
+          <div class="sbflags" id="flags-r"></div>
+        </div>
+        <div class="ring" id="ring-r"><b id="ringv-r">0</b></div>
       </div>
     </div>
-    <div id="roundinfo"><div class="rn" id="rn">ROUND 1</div><div class="rt" id="rt">—</div></div>
-    <div id="stage"><canvas id="cv"></canvas><div id="vignette"></div><div id="floats"></div><div id="ban"></div><div id="flashfx"></div></div>
-    <div id="taunts"></div>
-    <div id="wheel"></div>
+    <div id="stage"><canvas id="cv"></canvas><div id="vignette"></div><div id="floats"></div><div id="ban"></div><div id="flashfx"></div>
+      <div id="reveal"><div class="rslot" id="slot-me"></div><div class="beatword" id="beatword"></div><div class="rslot" id="slot-opp"></div></div>
+    </div>
+    <div id="handbar">
+      <div class="pile deck" id="deckme">12</div>
+      <div id="hand"></div>
+      <div class="pile disc" id="discme">0</div>
+      <div class="hb-right">
+        <div class="pips" id="mypips"></div>
+        <button class="btn primary" id="lockbtn" disabled>LOCK IN</button>
+        <div class="emotewrap"><button class="btn ghost" id="emotebtn">&#10022;</button><div id="emotepop"></div></div>
+      </div>
+    </div>
   </div>
 </section>
 

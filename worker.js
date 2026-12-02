@@ -1,5 +1,6 @@
 /* DEADLOCK backend - Cloudflare Worker (classic syntax) + Workers KV */
 const GAME_B64 = "__GAME_B64__";
+__ENGINE__
 const STANCES = ["STRIKE","LUNGE","GUARD","FEINT","DASH","BREAK"];
 const BEATS = {STRIKE:["FEINT","BREAK"], LUNGE:["GUARD","BREAK"], GUARD:["STRIKE","DASH"], FEINT:["GUARD","LUNGE"], DASH:["STRIKE","LUNGE"], BREAK:["DASH","FEINT"]};
 const COST = {STRIKE:0,LUNGE:3,GUARD:0,FEINT:0,DASH:0,BREAK:4};
@@ -109,6 +110,82 @@ async function finishMatch(m, winnerId){
   await KV.put("ladder", JSON.stringify(lad));
 }
 
+
+/* ===== v3 card duel: persistent match state ===== */
+function validDeck(user){
+  const d = (user && user.deck) || [];
+  return Array.isArray(d) && d.length>=DECK_MIN && d.every(c=>CARDS[c]) ? d.slice() : STARTER.slice();
+}
+function autoPlay(S){
+  let best=null, bc=-1;
+  for(const cid of S.hand){ const c=CARDS[cid]; if(c && c.c>bc){ bc=c.c; best=cid; } }
+  return {main:best, sups:[]};
+}
+async function createMatchState(m){
+  if(!m) return null;
+  const u1 = await KV.get("u/"+m.n1,"json"), u2 = await KV.get("u/"+m.n2,"json");
+  const st = {id:m.id, p1:m.p1, p2:m.p2, n1:m.n1, n2:m.n2, created:now(),
+    round:1, deadline:now()+LOCK_MS, plays:{}, finished:false, winner:null,
+    s1:freshSide(1, validDeck(u1)), s2:freshSide(2, validDeck(u2)), rounds:[], emotes:[]};
+  await KV.put("ms/"+m.id, JSON.stringify(st), {expirationTtl:7200});
+  return st;
+}
+async function getMatchState(mid){
+  let st = await KV.get("ms/"+mid, "json");
+  if(!st){
+    const m = await KV.get("mat/"+mid, "json");
+    if(m) st = await createMatchState(m);
+  }
+  return st;
+}
+async function resolveNow(st){
+  const rng = () => { const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0]/4294967296; };
+  const r = resolveRound(st.s1, st.s2, st.plays.s1, st.plays.s2, rng);
+  st.rounds.push({n:st.round, plays:{s1:st.plays.s1, s2:st.plays.s2}, ev:r.ev, w:r.w,
+    hp1:st.s1.hp, hp2:st.s2.hp, m1:st.s1.m, m2:st.s2.m, w1:st.s1.wins, w2:st.s2.wins});
+  if(st.rounds.length>24) st.rounds = st.rounds.slice(-24);
+  st.plays = {};
+  st.round++;
+  st.deadline = now()+LOCK_MS;
+  if(r.ko || st.s1.wins>=3 || st.s2.wins>=3){
+    st.finished = true;
+    let winner;
+    if(r.ko===1) winner = st.p2;
+    else if(r.ko===2) winner = st.p1;
+    else if(st.s1.wins>=3 && st.s2.wins>=3) winner = st.s1.hp>=st.s2.hp ? st.p1 : st.p2;
+    else if(st.s1.wins>=3) winner = st.p1;
+    else winner = st.p2;
+    st.winner = winner;
+    const m = await KV.get("mat/"+st.id, "json");
+    if(m){ await finishMatch(m, winner); await KV.delete("mq/"+m.p1); await KV.delete("mq/"+m.p2); }
+  }
+  await KV.put("ms/"+st.id, JSON.stringify(st), {expirationTtl:7200});
+  return r;
+}
+function stripReads(ev, mySide){
+  return (ev||[]).map(x => (x.t==="read" && x.viewer!==mySide) ? {t:"read", viewer:x.viewer, card:null} : x);
+}
+function matchView(st, mySide, after){
+  const mine = mySide==="s1" ? st.s1 : st.s2;
+  const opp  = mySide==="s1" ? st.s2 : st.s1;
+  const myPlayKey = mySide, oppKey = mySide==="s1"?"s2":"s1";
+  return {
+    round: st.round, deadline: st.deadline, finished: !!st.finished, winner: st.winner,
+    myId: mine.id, oppId: opp.id,
+    me: {hp:mine.hp, m:mine.m, wins:mine.wins, hand:mine.hand.slice(), energy:mine.energy,
+         poisonLeft:mine.poisonLeft, adrenaline:mine.adrenaline, phoenix:mine.phoenix,
+         deckLeft:mine.deck.length, discLeft:mine.disc.length, locked:!!st.plays[myPlayKey],
+         myPlay: st.plays[myPlayKey]||null},
+    opp:{hp:opp.hp, m:opp.m, wins:opp.wins, handCount:opp.hand.length,
+         poisonLeft:opp.poisonLeft, locked:!!st.plays[oppKey]},
+    rounds: st.rounds.filter(r=>r.n>after).map(r=>({
+      n:r.n, w:r.w, plays:{me:r.plays[myPlayKey], opp:r.plays[oppKey]},
+      ev:stripReads(r.ev, mySide==="s1"?1:2),
+      hp1:r.hp1, hp2:r.hp2, m1:r.m1, m2:r.m2, w1:r.w1, w2:r.w2})),
+    emotes: (st.emotes||[]).slice(-6)
+  };
+}
+
 function makeMatchId(pairKey){ return "m"+hashish(pairKey+now().toString(36))+id(2); }
 
 async function handle(req){
@@ -178,6 +255,7 @@ async function handle(req){
       await KV.put("mp/"+pairKey, JSON.stringify({mid, ts:now()}));
       await KV.put("mat/"+mid, JSON.stringify(m));
       m = await KV.get("mat/"+mid, "json") || m;
+      await createMatchState(m);
     }
     await KV.put("mq/"+me.id, JSON.stringify({pk:mid, ts:now()}));
     await KV.put("mq/"+other.uid, JSON.stringify({pk:mid, ts:now()}));
@@ -225,6 +303,7 @@ async function handle(req){
                elo1:(host&&host.elo)||1000, elo2:me.elo, seed, created:now()};
     await KV.put("mat/"+mid, JSON.stringify(m));
     const back = await KV.get("mat/"+mid, "json") || m;
+    await createMatchState(m);
     await KV.put("ch/"+code, JSON.stringify({...ch, mid}));
     await KV.put("mq/"+me.id, JSON.stringify({pk:mid, ts:now()}));
     await KV.put("mq/"+ch.host, JSON.stringify({pk:mid, ts:now()}));
@@ -329,6 +408,54 @@ async function handle(req){
     me.emblem = String(b.emblem||me.emblem).slice(0,16);
     await KV.put("u/"+me.un, JSON.stringify(me));
     await KV.put("u/byid/"+me.id, JSON.stringify(me));
+    return j({ok:true});
+  }
+
+  if(p==="/api/lock" && req.method==="POST"){
+    const me = await auth(req); if(!me) return bad("Not signed in.",401);
+    const m = await KV.get("mat/"+b.matchId, "json");
+    if(!m || (m.p1!==me.id && m.p2!==me.id)) return bad("Not your duel.");
+    const st = await getMatchState(b.matchId);
+    if(!st) return bad("Duel not found.",404);
+    if(st.finished) return j({finished:true, winner:st.winner});
+    const side = me.id===m.p1 ? "s1" : "s2";
+    if(st.plays[side]) return j({locked:true, deadline:st.deadline});
+    const S = side==="s1"?st.s1:st.s2;
+    const main = CARDS[b.main] ? b.main : null;
+    const sups = Array.isArray(b.sups) ? b.sups.filter(x=>CARDS[x]).slice(0,2) : [];
+    if(!main || !S.hand.includes(main)) return bad("That card is not in your hand.");
+    for(const s of sups){ if(!S.hand.includes(s)) return bad("That card is not in your hand."); }
+    if(new Set(sups).size!==sups.length) return bad("No duplicate supports.");
+    const cost = playCost({main, sups});
+    if(cost > S.energy) return bad("Not enough energy.");
+    st.plays[side] = {main, sups};
+    await KV.put("ms/"+st.id, JSON.stringify(st), {expirationTtl:7200});
+    if(st.plays.s1 && st.plays.s2) await resolveNow(st);
+    return j({locked:true, deadline:st.deadline, resolved:!!(st.plays.s1&&st.plays.s2)});
+  }
+  if(p==="/api/duel_state" && req.method==="GET"){
+    const me = await auth(req); if(!me) return bad("Not signed in.",401);
+    const mid = url.searchParams.get("matchId"), after = +(url.searchParams.get("after")||0);
+    const m = await KV.get("mat/"+mid, "json");
+    if(!m || (m.p1!==me.id && m.p2!==me.id)) return bad("Not your duel.");
+    const st = await getMatchState(mid);
+    if(!st) return bad("Duel not found.",404);
+    const mySide = me.id===m.p1 ? "s1" : "s2";
+    if(!st.finished && !st.plays[mySide] && now()>st.deadline){
+      st.plays[mySide] = autoPlay(st[mySide]);
+    }
+    if(!st.finished && st.plays.s1 && st.plays.s2) await resolveNow(st);
+    return j(matchView(st, mySide, after));
+  }
+  if(p==="/api/emote" && req.method==="POST"){
+    const me = await auth(req); if(!me) return bad("Not signed in.",401);
+    const m = await KV.get("mat/"+b.matchId, "json");
+    if(!m || (m.p1!==me.id && m.p2!==me.id)) return bad("Not your duel.");
+    const st = await getMatchState(b.matchId); if(!st) return bad("Duel not found.",404);
+    const side = me.id===m.p1 ? "s1" : "s2";
+    st.emotes = (st.emotes||[]).slice(-6);
+    st.emotes.push({side, i:Math.max(0,Math.min(3,+b.i||0)), ts:now()});
+    await KV.put("ms/"+st.id, JSON.stringify(st), {expirationTtl:7200});
     return j({ok:true});
   }
   if(p==="/api/leaderboard" && req.method==="GET"){
