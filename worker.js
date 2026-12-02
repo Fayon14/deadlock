@@ -116,7 +116,8 @@ async function handle(req){
   const p = url.pathname;
   if(req.method==="OPTIONS") return new Response(null, {status:204, headers:H});
   if(req.method==="GET" && (p==="/" || p==="/index.html")){
-    return new Response(atob(GAME_B64), {headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
+    const bin = atob(GAME_B64); const bytes = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    return new Response(bytes, {headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
   }
   if(!p.startsWith("/api/")) return new Response("Not found", {status:404});
   let b = {};
