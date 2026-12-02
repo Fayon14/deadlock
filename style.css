@@ -188,3 +188,19 @@ h1,h2,.cz{font-family:'Cinzel',serif;letter-spacing:.08em}
   .stance .key{display:none}#taunts{display:none}
   .stance .nm{font-size:.48rem;letter-spacing:.08em}
 }
+
+/* v2: momentum, bot pit, patch notes */
+.momrow{display:flex;align-items:center;gap:6px;margin-top:5px}
+.mlbl{font-size:.52rem;letter-spacing:.16em;color:var(--dim)}
+.mombar{flex:1;height:5px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);position:relative;overflow:hidden}
+.momfill{height:100%;width:0%;background:linear-gradient(90deg,rgba(255,90,31,.5),#ff5a1f);transition:width .35s ease}
+.momfill.armed{background:linear-gradient(90deg,#ffd9a0,#ff5a1f);box-shadow:0 0 12px rgba(255,90,31,.9);animation:mompulse 1s infinite}
+@keyframes mompulse{50%{filter:brightness(1.5)}}
+#botcards{display:flex;flex-direction:column;gap:12px;width:min(480px,92vw);margin-top:18px}
+.botcard{border:1px solid rgba(255,120,60,.22);background:rgba(12,9,10,.7);padding:16px 20px;cursor:pointer;transition:border-color .2s, transform .2s}
+.botcard:hover{border-color:rgba(255,120,60,.7);transform:translateX(4px)}
+.botcard .bname{font-family:Cinzel,serif;font-weight:800;letter-spacing:.14em;color:var(--acc);font-size:1.05rem}
+.botcard .bstyle{color:var(--dim);font-size:.8rem;margin-top:4px}
+.botcard .bdiff{font-size:.62rem;letter-spacing:.2em;color:var(--acc);opacity:.7;margin-top:8px}
+.patchbody{margin-top:16px;color:var(--dim);font-size:.85rem;line-height:1.7;border:1px dashed rgba(255,255,255,.12);padding:18px 22px;width:min(480px,92vw)}
+.streakchip{color:var(--acc);font-weight:600}

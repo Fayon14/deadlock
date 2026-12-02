@@ -21,6 +21,7 @@
       <button class="btn" id="m-practice">Practice duel <span class="k">BOT</span></button>
       <button class="btn ghost" id="m-ladder">Rankings</button>
       <button class="btn ghost" id="m-settings">Settings</button>
+      <button class="btn ghost" id="m-patch">Patch notes</button>
     </nav>
   </div>
 </section>
@@ -44,12 +45,14 @@
         <div class="name"><span id="nl">—</span><span class="tier" id="tl"></span></div>
         <div class="hpwrap"><div class="hpfill" id="hp-l"></div><span class="chip" id="hpn-l">100</span></div>
         <div class="pips" id="pips-l"></div>
+        <div class="momrow"><span class="mlbl">MOMENTUM</span><div class="mombar"><div class="momfill" id="mom-l"></div></div></div>
         <div class="tells" id="tells-l"></div>
       </div>
       <div class="side right" id="side-r">
         <div class="name"><span class="tier" id="tr"></span><span id="nr">—</span></div>
         <div class="hpwrap"><div class="hpfill" id="hp-r"></div><span class="chip" id="hpn-r">100</span></div>
         <div class="pips" id="pips-r"></div>
+        <div class="momrow"><span class="mlbl">MOMENTUM</span><div class="mombar"><div class="momfill" id="mom-r"></div></div></div>
         <div class="tells" id="tells-r"></div>
       </div>
     </div>
@@ -83,6 +86,20 @@
   <div class="setrow"><label>Show stance hints</label><div class="seg" id="set-hints"><div data-h="1" class="on">ON</div><div data-h="0">OFF</div></div></div>
   <div style="max-width:min(460px,92vw);color:var(--dim);font-size:.78rem;line-height:1.7" id="hintbox"></div>
   <button class="btn ghost" style="margin-top:8px" id="btn-settings-back">Back</button>
+</section>
+
+<section id="scr-bots" class="screen">
+  <h2 class="cz">THE TRAINING PIT</h2>
+  <div class="sub">no rank at stake. learn their rhythms before the arena takes yours.</div>
+  <div id="botcards"></div>
+  <button class="btn ghost" style="margin-top:18px" id="btn-bots-back">Back</button>
+</section>
+
+<section id="scr-patch" class="screen">
+  <h2 class="cz">PATCH NOTES</h2>
+  <div class="sub">v2.0.0-dev</div>
+  <div id="patchbody" class="patchbody">nothing logged yet. patch notes start at release.</div>
+  <button class="btn ghost" style="margin-top:18px" id="btn-patch-back">Back</button>
 </section>
 
 <div class="modal" id="auth">

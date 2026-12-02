@@ -19,26 +19,40 @@ const hashish = s => { let h=0; for(let i=0;i<s.length;i++){ h=(h*31 + s.charCod
 
 function beats(a,b){ return BEATS[a].includes(b); }
 function roundWinner(a,b){ if(a===b) return "draw"; if(beats(a,b)) return "a"; return "b"; }
-function applyRound(s1, s2, hp1, hp2, ch1, ch2, w1, w2){
+function applyRound(s1, s2, hp1, hp2, ch1, ch2, w1, w2, m1, m2){
+  m1 = m1||0; m2 = m2||0;
+  const RECK_AT = 6;
+  let rk1 = m1>=RECK_AT, rk2 = m2>=RECK_AT;
   let d1=0, d2=0, nc1=1, nc2=1, nw1=0, nw2=0;
   const w = roundWinner(s1,s2);
   if(w==="draw"){ d1=5; d2=5; }
   else if(w==="a"){
+    let dm = DMG[s1]||0;
+    if(rk1 && dm>0) dm*=2;
     if(s1==="GUARD") d2=8;
     else if(s1==="FEINT") nc1+=2;
     else if(s1==="DASH") nc1+=1;
-    else d2 = DMG[s1]||0;
+    else d2 = dm;
     nw1=1;
   } else {
+    let dm = DMG[s2]||0;
+    if(rk2 && dm>0) dm*=2;
     if(s2==="GUARD") d1=8;
     else if(s2==="FEINT") nc2+=2;
     else if(s2==="DASH") nc2+=1;
-    else d1 = DMG[s2]||0;
+    else d1 = dm;
     nw2=1;
+  }
+  if(w==="draw"){ m1=Math.min(RECK_AT,m1+1); m2=Math.min(RECK_AT,m2+1); }
+  else {
+    const loseS = w==="a"?s2:s1;
+    const gain = DMG[loseS]>0 ? 3 : 2;
+    if(w==="a"){ m1=Math.min(RECK_AT,m1+gain); m2=Math.max(0,m2-2); }
+    else { m2=Math.min(RECK_AT,m2+gain); m1=Math.max(0,m1-2); }
   }
   return {d1,d2,h1:Math.max(0,hp1-d1),h2:Math.max(0,hp2-d2),
     c1:Math.min(6,ch1-COST[s1]+nc1), c2:Math.min(6,ch2-COST[s2]+nc2),
-    w1:w1+nw1, w2:w2+nw2, w};
+    w1:w1+nw1, w2:w2+nw2, w, m1, m2};
 }
 function eloPair(ra, rb, aWon){
   const ea = 1/(1+Math.pow(10,(rb-ra)/400));
@@ -259,12 +273,12 @@ async function handle(req){
     const s2v = await KV.get(`mv/${m.id}/${rd}/${m.p2}`, "json");
     if(!s1v || !s2v) return j({locked:true});
     // replay chain from summaries
-    let hp1=100,hp2=100,c1=2,c2=2,w1=0,w2=0;
+    let hp1=100,hp2=100,c1=2,c2=2,w1=0,w2=0,m1=0,m2=0;
     for(let i=1;i<rd;i++){
       const r = await KV.get(`rd/${m.id}/${i}`, "json");
-      if(r){ hp1=r.hp1; hp2=r.hp2; c1=r.c1; c2=r.c2; w1=r.w1; w2=r.w2; }
+      if(r){ hp1=r.hp1; hp2=r.hp2; c1=r.c1; c2=r.c2; w1=r.w1; w2=r.w2; m1=r.m1||0; m2=r.m2||0; }
     }
-    const x = applyRound(s1v.s, s2v.s, hp1, hp2, c1, c2, w1, w2);
+    const x = applyRound(s1v.s, s2v.s, hp1, hp2, c1, c2, w1, w2, m1, m2);
     let finished=false, winner=null;
     if(x.h1<=0 || x.h2<=0 || x.w1>=3 || x.w2>=3){
       finished=true;
@@ -276,7 +290,7 @@ async function handle(req){
       await KV.delete("mq/"+m.p1); await KV.delete("mq/"+m.p2);
     }
     await KV.put(`rd/${m.id}/${rd}`, JSON.stringify({p1_stance:s1v.s, p2_stance:s2v.s, winner: x.w1>x.w2?"p1":(x.w2>x.w1?"p2":"draw"),
-      hp1:x.h1, hp2:x.h2, c1:x.c1, c2:x.c2, w1:x.w1, w2:x.w2}));
+      hp1:x.h1, hp2:x.h2, c1:x.c1, c2:x.c2, w1:x.w1, w2:x.w2, m1:x.m1, m2:x.m2}));
     return j({resolved:true, roundWinner: x.w1>x.w2?"p1":(x.w2>x.w1?"p2":"draw"),
       hp1:x.h1, hp2:x.h2, c1:x.c1, c2:x.c2, w1:x.w1, w2:x.w2, finished, winner});
   }
