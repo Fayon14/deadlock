@@ -272,7 +272,7 @@ body.nohints .cdesc{display:none}
 #emotepop{position:absolute;bottom:46px;right:0;display:none;flex-direction:column;gap:6px;background:#0a0705ee;border:1px solid #3a2a1c;border-radius:8px;padding:8px;z-index:20}
 #emotepop.on{display:flex}
 #emotepop .btn{font-size:11px;padding:6px 12px;white-space:nowrap}
-body.induel #footer{display:none}
+body.induel #foot{display:none}
 .card.mini{width:64px;height:88px;padding:4px 5px}
 .card.mini .cart b{font-size:18px}
 .card.mini .cname{font-size:7px}
