@@ -274,48 +274,75 @@ const C = {
   botMe:null, botOpp:null,
 };
 const ART = {
-  STRIKE:{g:"\u2694", bg:"linear-gradient(160deg,#3a1408,#120806)"},
-  LUNGE:{g:"\u27A4", bg:"linear-gradient(160deg,#43180a,#140806)"},
-  GUARD:{g:"\u26E8", bg:"linear-gradient(160deg,#20242a,#0b0d10)"},
-  FEINT:{g:"\u2727", bg:"linear-gradient(160deg,#332013,#120b07)"},
-  DASH:{g:"\u26A1", bg:"linear-gradient(160deg,#2b2313,#100d07)"},
-  BREAK:{g:"\u2604", bg:"linear-gradient(160deg,#4a1505,#150606)"},
-  SHARPEN:{g:"\u2726", bg:"linear-gradient(160deg,#33281a,#100c08)"},
-  SECOND_SLICE:{g:"\u2694", bg:"linear-gradient(160deg,#12314a,#070e14)"},
-  RIPOSTE:{g:"\u21A9", bg:"linear-gradient(160deg,#123148,#070d14)"},
-  BULWARK:{g:"\u26E8", bg:"linear-gradient(160deg,#14304a,#070d14)"},
-  POISONED_BLADE:{g:"\u2620", bg:"linear-gradient(160deg,#153a1c,#071409)"},
-  ADRENALINE:{g:"\u26A1", bg:"linear-gradient(160deg,#3a3212,#131006)"},
-  SLIPSTREAM:{g:"\u2248", bg:"linear-gradient(160deg,#2b3a12,#0d1306)"},
-  TWIN_FANG:{g:"\u27D0", bg:"linear-gradient(160deg,#2a1245,#0d0616)"},
-  VAMPIRIC:{g:"\u2697", bg:"linear-gradient(160deg,#45122a,#160711)"},
-  READ:{g:"\u25C9", bg:"linear-gradient(160deg,#22123a,#0b0616)"},
-  MIRROR:{g:"\u25CE", bg:"linear-gradient(160deg,#3a2c12,#130d06)"},
-  SIPHON:{g:"\u2B95", bg:"linear-gradient(160deg,#2c1245,#0e0616)"},
-  PHOENIX:{g:"\u2600", bg:"linear-gradient(160deg,#4a2605,#160c06)"},
-  RECK_SEAL:{g:"\u25C8", bg:"linear-gradient(160deg,#4a1a05,#160906)"},
-  BLADE_STORM:{g:"\u2734", bg:"linear-gradient(160deg,#451205,#160606)"},
-  PARRY:{g:"\u271E", bg:"linear-gradient(160deg,#1a3a33,#07110e)"},
-  DOUBLE_EDGE:{g:"\u2694", bg:"linear-gradient(160deg,#33281a,#100c08)"},
-  SECOND_BREATH:{g:"\u2665", bg:"linear-gradient(160deg,#2c1230,#100614)"},
-  WARCRY:{g:"\u266A", bg:"linear-gradient(160deg,#3a2012,#130a06)"},
-  TEMPO:{g:"\u2261", bg:"linear-gradient(160deg,#12314a,#070e14)"},
-  SMOKE_BOMB:{g:"\u25EC", bg:"linear-gradient(160deg,#2b2313,#100d07)"},
-  GLASS_CANNON:{g:"\u26A1", bg:"linear-gradient(160deg,#2a1245,#0d0616)"},
-  FRENZY:{g:"\u2666", bg:"linear-gradient(160deg,#4a1505,#150606)"},
-  LAST_LAUGH:{g:"\u263A", bg:"linear-gradient(160deg,#2a1245,#0d0616)"},
+  /* stances */
+  STRIKE:{s:'<path d="M12 3v12"/><path d="M8 15h8"/><path d="M12 15v4"/><circle cx="12" cy="20.5" r="1.1"/>', col:"#ff6a3d", bg:"linear-gradient(160deg,#3a1408,#120806)"},
+  LUNGE:{s:'<path d="M6 12h9"/><path d="M12 8l5 4-5 4"/><path d="M3 9h4"/><path d="M3 15h4"/>', col:"#ff8a4d", bg:"linear-gradient(160deg,#43180a,#140806)"},
+  GUARD:{s:'<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M12 7v8"/>', col:"#9fb6c9", bg:"linear-gradient(160deg,#20242a,#0b0d10)"},
+  FEINT:{s:'<path d="M4 17c4-7 10-9 15-5" stroke-dasharray="2.5 2.5"/><path d="M15 4l5 5-7 3 2-8z"/>', col:"#d9a066", bg:"linear-gradient(160deg,#332013,#120b07)"},
+  DASH:{s:'<path d="M6 6l5 6-5 6"/><path d="M13 6l5 6-5 6"/>', col:"#ffc46b", bg:"linear-gradient(160deg,#2b2313,#100d07)"},
+  BREAK:{s:'<rect x="6" y="5" width="12" height="6" rx="1.2"/><path d="M12 11v9"/>', col:"#ff5a4d", bg:"linear-gradient(160deg,#4a1505,#150606)"},
+  THRUST:{s:'<path d="M5 19l10-10"/><path d="M13 9l7.5-4L17 12.5z"/><path d="M4 20l2.5-2.5"/><path d="M11 11l2 2"/>', col:"#ff7a55", bg:"linear-gradient(160deg,#3c1208,#130706)"},
+  CLEAVE:{s:'<path d="M8 4c6 1 9 5 8 10-5-1-8-4-8-10z"/><path d="M11 9l8 11"/>', col:"#ff9a3d", bg:"linear-gradient(160deg,#401408,#130706)"},
+  MIRROR:{s:'<circle cx="12" cy="9" r="5"/><path d="M12 14v6"/><path d="M10 8l2-2"/>', col:"#ffd27a", bg:"linear-gradient(160deg,#3a2c12,#130d06)"},
+  BLADE_STORM:{s:'<path d="M20 12a8 8 0 11-8-8"/><path d="M12 3l3 1-1 3z"/><circle cx="12" cy="12" r="1.2"/>', col:"#ffb347", bg:"linear-gradient(160deg,#451205,#160606)"},
+  PARRY:{s:'<path d="M13 4l6 3v5c0 3-2 5-6 7-4-2-6-4-6-7V7z"/><path d="M4 19l6-6"/><path d="M10 13h-3m3 0v3"/>', col:"#7fd4c1", bg:"linear-gradient(160deg,#1a3a33,#07110e)"},
+  /* supports: steel/edge */
+  SHARPEN:{s:'<path d="M4 16l8-8 4 4-8 8z"/><path d="M14 6l4 4"/>', col:"#e8c26b", bg:"linear-gradient(160deg,#33281a,#100c08)"},
+  SECOND_SLICE:{s:'<path d="M5 8l9 8"/><path d="M9 5l9 8"/>', col:"#6fb6ff", bg:"linear-gradient(160deg,#12314a,#070e14)"},
+  RIPOSTE:{s:'<path d="M5 18V9a5 5 0 0110 0v6"/><path d="M12 12l3 3-3 3"/>', col:"#8fbfff", bg:"linear-gradient(160deg,#123148,#070d14)"},
+  POISONED_BLADE:{s:'<path d="M4 20l11-11"/><path d="M13 9l5-6 1.5 7.5z"/><path d="M6.5 14.5c1.9 2.1 3 3.5 3 5a3 3 0 11-6 0c0-1.5 1.1-2.9 3-5z"/>', col:"#7ddc8f", bg:"linear-gradient(160deg,#153a1c,#071409)"},
+  DOUBLE_EDGE:{s:'<path d="M12 3v18"/><path d="M9 6v12M15 6v12"/>', col:"#d4d4dc", bg:"linear-gradient(160deg,#2c242c,#0e0b0e)"},
+  REND:{s:'<path d="M7 4c2 6 2 12 1 16"/><path d="M12 4c2 6 2 12 1 16"/><path d="M17 4c2 6 2 12 1 16"/>', col:"#ff7a7a", bg:"linear-gradient(160deg,#3c1218,#12070a)"},
+  IGNITE:{s:'<path d="M12 3c4 4 6 7 6 10a6 6 0 11-12 0c0-3 2-6 6-10z"/><path d="M12 12c1.5 1.5 2.2 2.6 2.2 4a2.2 2.2 0 11-4.4 0c0-1.4.7-2.5 2.2-4z"/>', col:"#ffb066", bg:"linear-gradient(160deg,#421806,#150906)"},
+  EXECUTIONER:{s:'<path d="M12 3v18"/><path d="M12 5c-4 0-7 2-7 5 3 1 7 0 7-1z"/><path d="M12 5c4 0 7 2 7 5-3 1-7 0-7-1z"/>', col:"#ff4d5e", bg:"linear-gradient(160deg,#400a10,#120508)"},
+  /* supports: body/heart */
+  ADRENALINE:{s:'<path d="M3 12h4l2-5 3 10 2-5h7"/>', col:"#ff6a6a", bg:"linear-gradient(160deg,#3a3212,#131006)"},
+  SECOND_BREATH:{s:'<path d="M9 5v9c0 2-2 2-3.5 1M15 5v9c0 2 2 2 3.5 1"/><path d="M12 4v15"/>', col:"#7cd0e0", bg:"linear-gradient(160deg,#12303a,#070e12)"},
+  VAMPIRIC:{s:'<path d="M12 5c3 3 5 5.5 5 8.5a5 5 0 11-10 0C7 10.5 9 8 12 5z"/><path d="M10 9v3M14 9v3"/>', col:"#ff6a8a", bg:"linear-gradient(160deg,#45122a,#160711)"},
+  BLOOD_PACT:{s:'<path d="M12 4c3 3 5 5.5 5 8.5a5 5 0 11-10 0C7 9.5 9 7 12 4z"/><path d="M10.5 11.5l3 3M13.5 11.5l-3 3"/>', col:"#ff5a6a", bg:"linear-gradient(160deg,#3a0a14,#120406)"},
+  /* supports: defense */
+  BULWARK:{s:'<path d="M4 20V10h3V7h3v3h4V7h3v3h3v10z"/><path d="M4 20h16"/>', col:"#7aa7ff", bg:"linear-gradient(160deg,#14304a,#070d14)"},
+  EMBER_WARD:{s:'<path d="M12 3l7 4v10l-7 4-7-4V7z"/><path d="M12 8l3 2v4l-3 2-3-2v-4z"/>', col:"#ffd98a", bg:"linear-gradient(160deg,#3a2a10,#120c06)"},
+  THORN_MAIL:{s:'<circle cx="12" cy="12" r="6"/><path d="M12 6l1.5-2.5M12 6l-1.5-2.5M18 12l2.5-1.5M18 12l2.5 1.5M6 12l-2.5-1.5M6 12l-2.5 1.5"/>', col:"#9fd98f", bg:"linear-gradient(160deg,#1c3416,#0a1308)"},
+  SUNDER:{s:'<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M12 5l-2 4 3 2-2 4 1 4"/>', col:"#c9c9d4", bg:"linear-gradient(160deg,#2a2a30,#0d0d10)"},
+  COUNTER_STANCE:{s:'<path d="M19 12a7 7 0 11-2.2-5"/><path d="M17.5 3.5v3.8h3.8"/>', col:"#7ce0c9", bg:"linear-gradient(160deg,#103a33,#06120f)"},
+  VOID_STEP:{s:'<circle cx="11" cy="9" r="5"/><path d="M11 9h.01"/><path d="M16 19c2.2-1.2 3.4-3.2 3.4-5.4"/>', col:"#a98fff", bg:"linear-gradient(160deg,#1c1038,#0a0614)"},
+  /* supports: momentum/tempo */
+  FOCUS:{s:'<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>', col:"#6ec9ff", bg:"linear-gradient(160deg,#102a3c,#060c12)"},
+  EMBER_RUSH:{s:'<path d="M12 4c3 3 5 6 5 9a5 5 0 11-10 0c0-3 2-6 5-9z"/><path d="M3 13h3"/>', col:"#ff9a3d", bg:"linear-gradient(160deg,#401a06,#130a06)"},
+  SURGE:{s:'<path d="M13 3L7 13h4l-2 8 8-11h-4z"/>', col:"#ffe08a", bg:"linear-gradient(160deg,#3a3410,#120f06)"},
+  SLIPSTREAM:{s:'<path d="M3 8h9a3 3 0 10-3-3"/><path d="M3 13h13a3 3 0 11-3 3"/><path d="M3 18h6"/>', col:"#b8e07a", bg:"linear-gradient(160deg,#2b3a12,#0d1306)"},
+  STAGGER:{s:'<path d="M4 7h9"/><path d="M11 12h9"/><path d="M4 17h9"/>', col:"#c98fff", bg:"linear-gradient(160deg,#2c1234,#0d0614)"},
+  TEMPO:{s:'<path d="M8 20L10 4h4l2 16z"/><path d="M12 16l5-8"/>', col:"#7ab8ff", bg:"linear-gradient(160deg,#12314a,#070e14)"},
+  WARCRY:{s:'<path d="M5 12h4l5-4v8l-5-4H5z"/><path d="M17 9c1.5 2 1.5 4 0 6"/><path d="M20 7c2.5 3 2.5 7 0 10"/>', col:"#ff8a7a", bg:"linear-gradient(160deg,#3a2012,#130a06)"},
+  /* supports: trickery/dark */
+  TWIN_FANG:{s:'<path d="M9 4c-1 5 0 10 2 14"/><path d="M15 4c-1 5 0 10-2 14"/>', col:"#d98fff", bg:"linear-gradient(160deg,#2a1245,#0d0616)"},
+  READ:{s:'<rect x="6" y="5" width="12" height="14" rx="2"/><path d="M8 12c2.5-3 5.5-3 8 0-2.5 3-5.5 3-8 0z"/><circle cx="12" cy="12" r="1"/>', col:"#b98fff", bg:"linear-gradient(160deg,#22123a,#0b0616)"},
+  SIPHON:{s:'<path d="M4 5h16l-6 7v7l-4-2v-5z"/>', col:"#d98fff", bg:"linear-gradient(160deg,#2c1245,#0e0616)"},
+  SMOKE_BOMB:{s:'<path d="M6 16h11a4 4 0 100-8 5 5 0 00-10 1 3.5 3.5 0 00-1 7z"/><path d="M9 20h6"/>', col:"#c4c4c4", bg:"linear-gradient(160deg,#2b2313,#100d07)"},
+  GLASS_CANNON:{s:'<path d="M12 3l5 6-5 12-5-12z"/><path d="M7 9h10"/>', col:"#d98fff", bg:"linear-gradient(160deg,#2a1245,#0d0616)"},
+  FRENZY:{s:'<path d="M12 12c0 2 2 2 3 1s1-4-1-5-5 0-5 4c0 5 5 7 9 4"/>', col:"#ff6a8a", bg:"linear-gradient(160deg,#4a1505,#150606)"},
+  LAST_LAUGH:{s:'<path d="M5 5c2 1 12 1 14 0v7a7 7 0 01-14 0z"/><path d="M9 10h.01M15 10h.01"/><path d="M9 14c1.5 1.5 4.5 1.5 6 0"/>', col:"#b98fff", bg:"linear-gradient(160deg,#2a1245,#0d0616)"},
+  /* legendary finishers */
+  PHOENIX:{s:'<path d="M12 21c-4-1-6-4-6-7 2 1 3 1 4 0-1-3 0-6 2-9 2 3 3 6 2 9 1 1 2 1 4 0 0 3-2 6-6 7z"/>', col:"#ffcf6b", bg:"linear-gradient(160deg,#4a2605,#160c06)"},
+  RECK_SEAL:{s:'<circle cx="12" cy="12" r="7"/><path d="M12 6l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4L6.2 10.2l4-.6z"/>', col:"#ffb347", bg:"linear-gradient(160deg,#4a1a05,#160906)"},
+  CHAIN_SLASH:{s:'<rect x="4" y="7" width="7" height="5" rx="2.5"/><rect x="12" y="11" width="7" height="5" rx="2.5"/><path d="M19 3l-5 17"/>', col:"#6fa8ff", bg:"linear-gradient(160deg,#101f3c,#060a14)"},
+  WEIGHT_OF_STEEL:{s:'<path d="M4 12h16"/><rect x="6" y="8" width="3" height="8" rx=".8"/><rect x="15" y="8" width="3" height="8" rx=".8"/>', col:"#b8b8c4", bg:"linear-gradient(160deg,#26262c,#0c0c0f)"},
+  OVERWHELM:{s:'<path d="M12 8V3M9 6l3-3 3 3"/><path d="M12 16v5M9 18l3 3 3-3"/><path d="M8 12H3M6 9l-3 3 3 3"/><path d="M16 12h5M18 9l3 3-3 3"/>', col:"#ffab66", bg:"linear-gradient(160deg,#422006,#140a06)"},
+  SECOND_WIND:{s:'<path d="M12 20s-6-4-6-9a3.5 3.5 0 016-2.4A3.5 3.5 0 0118 11c0 5-6 9-6 9z"/><path d="M9.5 11c1.2-1.2 3.4-1 4.5.8"/>', col:"#7ce0d0", bg:"linear-gradient(160deg,#123a2c,#07120c)"},
 };
+
 function newDuel(){ return {round:1, anim:null}; }
 const myIdx = () => G.match.side==="p1" ? 1 : 2;
 function myState(){ return C.mode==="bot" ? C.botMe : null; }
 
 /* ---------- card DOM ---------- */
 function cardEl(id, mini){
-  const cd = CARDS[id], a = ART[id]||{g:"\u2726", bg:"#1a1210"};
+  const cd = CARDS[id], a = ART[id]||{s:'<path d="M12 5l2 4 4 .6-3 3 .7 4-3.7-2-3.7 2 .7-4-3-3 4-.6z"/>', col:"#e8ddcf", bg:"#1a1210"};
   const el = document.createElement("div");
   el.className = "card r-"+cd.r + (mini?" mini":"");
   el.dataset.id = id;
-  el.innerHTML = `<span class="ccost">${cd.c}</span><div class="cart" style="background:${a.bg}"><b>${a.g}</b></div>`
+  el.innerHTML = `<span class="ccost">${cd.c}</span><div class="cart" style="background:${a.bg};--cc:${a.col||"#e8ddcf"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${a.s}</svg></div>`
     + `<span class="cname">${cd.n}</span><span class="cdesc">${cd.d}</span><span class="corder"></span>`;
   return el;
 }
@@ -441,7 +468,7 @@ function beginDuel(){
 function subtitle(){
   if(C.mode==="bot"){ const S=C.botMe,O=C.botOpp; if(S.wins===2&&O.wins===2) return "MATCH POINT FOR BOTH"; if(S.wins===2||O.wins===2) return "MATCH POINT"; }
   else { if(C.me.wins===2&&C.opp.wins===2) return "MATCH POINT FOR BOTH"; if(C.me.wins===2||C.opp.wins===2) return "MATCH POINT"; }
-  return C.round===1 ? "BUILD YOUR PLAY \u00B7 READ YOUR RIVAL" : "45 SECONDS. BUILD YOUR PLAY.";
+  return C.round===1 ? "BUILD YOUR PLAY \u00B7 READ YOUR RIVAL" : Math.round(LOCK_MS/1000)+" SECONDS. BUILD YOUR PLAY.";
 }
 function roundStart(){
   C.phase="lock"; C.sel=[]; C.myLocked=false; C.oppLocked=false;
