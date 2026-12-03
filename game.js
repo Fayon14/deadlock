@@ -632,6 +632,7 @@ function botPlay(B, human){
 async function startOnlineMatch(matchId, side, seed){
   G.match = {id:matchId, side, seed};
   C.mode="live"; C.mid=matchId; C.mySide = side==="p1"?"s1":"s2";
+  C.seenRound=0; C.round=1; C.myLocked=false; C.finished=false; C.animating=false;
   showScreen("scr-duel");
   showConn("THE ARENA OPENS", "drawing your hands");
   await loadLiveState();
@@ -650,10 +651,17 @@ function applyLiveView(v){
     deck:v.me.deckLeft?new Array(v.me.deckLeft).fill("_"):[], disc:new Array(v.me.discLeft).fill("_")};
   C.opp = {hp:v.opp.hp, m:v.opp.m, wins:v.opp.wins, poisonLeft:v.opp.poisonLeft, handCount:v.opp.handCount};
   C.deadline = v.deadline; C.round = v.round;
+  if(v.opp && v.opp.un) G.opp = {username:v.opp.un, elo:v.opp.elo||1000};
+  if(v.me && v.me.un && G.me && !G.me.disp) G.me.disp = v.me.un;
   if(v.finished){ C.finished=true; }
 }
 function beginDuelLive(){
-  C.phase="intro"; G.phase="intro";
+  C.phase="intro"; G.phase="intro"; G.duel = newDuel();
+  C.myLocked=false; C.finished=false; C.animating=false; C.sel=[]; clearInterval(C.timerIv);
+  $("#nl").textContent = G.me ? (G.me.disp||G.me.username) : "you";
+  $("#nr").textContent = G.opp ? G.opp.username : "rival";
+  $("#tl").textContent = G.me ? tierOf(G.me.elo) : "";
+  $("#tr").textContent = G.opp ? tierOf(G.opp.elo||1000) : "";
   resetDuelHud(); setRoundLabels(); updateCardHud();
   banner(`ROUND ${C.round}`, subtitle());
   setTimeout(()=>{ if(C.phase==="intro") roundStart(); }, 1200);

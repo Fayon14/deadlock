@@ -191,11 +191,11 @@ function matchView(st, mySide, after){
   return {
     round: st.round, deadline: st.deadline, finished: !!st.finished, winner: st.winner,
     myId: mine.id, oppId: opp.id,
-    me: {hp:mine.hp, m:mine.m, wins:mine.wins, hand:mine.hand.slice(), energy:mine.energy,
+    me: {un: mySide==="s1"?st.n1:st.n2, hp:mine.hp, m:mine.m, wins:mine.wins, hand:mine.hand.slice(), energy:mine.energy,
          poisonLeft:mine.poisonLeft, bleedLeft:mine.bleedLeft||0, burnLeft:mine.burnLeft||0, warded:!!mine.warded, adrenaline:mine.adrenaline, phoenix:mine.phoenix,
          deckLeft:mine.deck.length, discLeft:mine.disc.length, locked:!!st.plays[myPlayKey],
          myPlay: st.plays[myPlayKey]||null},
-    opp:{hp:opp.hp, m:opp.m, wins:opp.wins, handCount:opp.hand.length,
+    opp:{un: mySide==="s1"?st.n2:st.n1, hp:opp.hp, m:opp.m, wins:opp.wins, handCount:opp.hand.length,
          poisonLeft:opp.poisonLeft, bleedLeft:opp.bleedLeft||0, burnLeft:opp.burnLeft||0, locked:!!st.plays[oppKey]},
     rounds: st.rounds.filter(r=>r.n>after).map(r=>({
       n:r.n, w:r.w, plays:{me:r.plays[myPlayKey], opp:r.plays[oppKey]},
@@ -279,13 +279,13 @@ async function handle(req){
       const ou = await KV.get("u/byid/"+other.uid, "json") || await KV.get("u/"+(other.un||""), "json");
       m = {id:mid, p1:me.id, p2:other.uid, n1:me.un, n2:(ou&&ou.un)||other.un||"rival",
            elo1:me.elo, elo2:(ou&&ou.elo)||1000, seed, created:now()};
-      await KV.put("mp/"+pairKey, JSON.stringify({mid, ts:now()}));
-      await KV.put("mat/"+mid, JSON.stringify(m));
+      await KV.put("mp/"+pairKey, JSON.stringify({mid, ts:now()}), {expirationTtl:7200});
+      await KV.put("mat/"+mid, JSON.stringify(m), {expirationTtl:7200});
       m = await KV.get("mat/"+mid, "json") || m;
       await createMatchState(m);
     }
-    await KV.put("mq/"+me.id, JSON.stringify({pk:mid, ts:now()}));
-    await KV.put("mq/"+other.uid, JSON.stringify({pk:mid, ts:now()}));
+    await KV.put("mq/"+me.id, JSON.stringify({pk:mid, ts:now()}), {expirationTtl:7200});
+    await KV.put("mq/"+other.uid, JSON.stringify({pk:mid, ts:now()}), {expirationTtl:7200});
     return j({matched:true, matchId:m.id, seed:m.seed, side: me.id===m.p1?"p1":"p2"});
   }
   if(p==="/api/leave_queue" && req.method==="POST"){
@@ -328,11 +328,11 @@ async function handle(req){
     const seed = hashish(mid)+"deadlock";
     const m = {id:mid, p1:ch.host, p2:me.id, n1:(host&&host.un)||ch.hun, n2:me.un,
                elo1:(host&&host.elo)||1000, elo2:me.elo, seed, created:now()};
-    await KV.put("mat/"+mid, JSON.stringify(m));
+    await KV.put("mat/"+mid, JSON.stringify(m), {expirationTtl:7200});
     const back = await KV.get("mat/"+mid, "json") || m;
     await createMatchState(m);
     await KV.put("ch/"+code, JSON.stringify({...ch, mid}));
-    await KV.put("mq/"+me.id, JSON.stringify({pk:mid, ts:now()}));
+    await KV.put("mq/"+me.id, JSON.stringify({pk:mid, ts:now()}), {expirationTtl:7200});
     await KV.put("mq/"+ch.host, JSON.stringify({pk:mid, ts:now()}));
     return j({matchId:back.id, seed:back.seed, side:"p2"});
   }
@@ -518,7 +518,14 @@ async function handle(req){
       for(const sd of ["s1","s2"]){ if(!st.plays[sd]) st.plays[sd] = autoPlay(st[sd]); }
     }
     if(!st.finished && st.plays.s1 && st.plays.s2) await resolveNow(st);
-    return j(matchView(st, mySide, after));
+    const view = matchView(st, mySide, after);
+    try{
+      const lad = (await KV.get("ladder","json")) || {rows:{}};
+      const r1 = lad.rows[st.n1], r2 = lad.rows[st.n2];
+      if(view.me)  view.me.elo  = (mySide==="s1"?r1:r2) ? (mySide==="s1"?r1:r2).elo : 1000;
+      if(view.opp) view.opp.elo = (mySide==="s1"?r2:r1) ? (mySide==="s1"?r2:r1).elo : 1000;
+    }catch(e){}
+    return j(view);
   }
   if(p==="/api/emote" && req.method==="POST"){
     const me = await auth(req); if(!me) return bad("Not signed in.",401);
