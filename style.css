@@ -280,6 +280,29 @@ body.induel #footer{display:none}
 .card{animation:cardIn .3s cubic-bezier(.34,1.56,.64,1) backwards}
 @keyframes cardIn{from{opacity:0;transform:translateY(26px) rotate(4deg)}}
 
+/* ===== v4 card feel: foil, tilt, flip reveal ===== */
+#hand{perspective:900px}
+#hand .card:hover{box-shadow:0 0 0 1px rgba(255,154,77,.55),0 18px 38px rgba(0,0,0,.65),0 0 26px rgba(255,90,31,.22)}
+.card.r-rare{box-shadow:0 0 8px #4fa3ff18}
+.card.r-epic{box-shadow:0 0 10px #b26bff22}
+.card.r-legendary{box-shadow:0 0 14px #ffb34738}
+.card.r-epic::after,.card.r-legendary::after{content:"";position:absolute;inset:0;border-radius:7px;pointer-events:none;
+  background:linear-gradient(115deg,transparent 34%,rgba(255,255,255,.10) 50%,transparent 66%);
+  background-size:280% 280%;animation:foil 3.2s linear infinite}
+.card.r-legendary::after{background:linear-gradient(115deg,transparent 34%,rgba(255,200,110,.16) 50%,transparent 66%);background-size:280% 280%}
+@keyframes foil{0%{background-position:130% 0}100%{background-position:-130% 0}}
+.card.deal{animation:dealIn .42s cubic-bezier(.34,1.56,.64,1) backwards}
+@keyframes dealIn{0%{opacity:0;transform:translateY(60px) rotate(9deg) scale(.86)}70%{opacity:1}100%{opacity:1}}
+#slot-opp .card.facedown .ccost,#slot-opp .card.facedown .cart,#slot-opp .card.facedown .cname,#slot-opp .card.facedown .cdesc,#slot-opp .card.facedown .corder{visibility:hidden}
+#slot-opp .card.facedown{background:radial-gradient(circle at 50% 42%,#241208,#0b0605);border-color:#5a3212}
+#slot-opp .card.facedown::before{content:"\u2726";position:absolute;inset:0;display:grid;place-items:center;font-size:22px;color:rgba(255,154,77,.5);text-shadow:0 0 14px rgba(255,90,31,.6);animation:sealpulse 1.1s ease-in-out infinite}
+@keyframes sealpulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}
+#slot-opp .card{transition:transform .45s cubic-bezier(.2,.9,.2,1)}
+#slot-opp .card.flip{animation:cardFlip .55s cubic-bezier(.2,.9,.2,1) both}
+@keyframes cardFlip{0%{transform:perspective(700px) rotateY(88deg) scale(1.06)}100%{transform:perspective(700px) rotateY(0) scale(1)}}
+#slot-me .card{animation:slamIn .4s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes slamIn{0%{transform:translateY(-46px) scale(1.28);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}
+
 /* ===== v3.1 forge & deck ===== */
 .emberline{margin:14px 0 4px}
 .emberbig{font-family:Cinzel,serif;font-size:1.5rem;color:var(--gold);letter-spacing:.08em}

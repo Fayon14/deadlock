@@ -129,8 +129,15 @@ function validDeck(user){
   return d.slice();
 }
 function autoPlay(S){
-  let best=null, bc=-1;
-  for(const cid of S.hand){ const c=CARDS[cid]; if(c && c.c>bc){ bc=c.c; best=cid; } }
+  const stances = S.hand.filter(cid=>CARDS[cid] && CARDS[cid].t==="stance");
+  const afford = stances.filter(cid=>CARDS[cid].c<=S.energy);
+  const pool = afford.length ? afford : stances;
+  let best=null;
+  if(S.lastMain){
+    const cs = pool.filter(c=>cardBeats(c,S.lastMain));
+    if(cs.length) best = cs[Math.floor(Math.random()*cs.length)];
+  }
+  if(!best) best = pool.sort((a,b)=>CARDS[b].c-CARDS[a].c)[0];
   return {main:best, sups:[]};
 }
 async function createMatchState(m){
@@ -185,11 +192,11 @@ function matchView(st, mySide, after){
     round: st.round, deadline: st.deadline, finished: !!st.finished, winner: st.winner,
     myId: mine.id, oppId: opp.id,
     me: {hp:mine.hp, m:mine.m, wins:mine.wins, hand:mine.hand.slice(), energy:mine.energy,
-         poisonLeft:mine.poisonLeft, adrenaline:mine.adrenaline, phoenix:mine.phoenix,
+         poisonLeft:mine.poisonLeft, bleedLeft:mine.bleedLeft||0, burnLeft:mine.burnLeft||0, warded:!!mine.warded, adrenaline:mine.adrenaline, phoenix:mine.phoenix,
          deckLeft:mine.deck.length, discLeft:mine.disc.length, locked:!!st.plays[myPlayKey],
          myPlay: st.plays[myPlayKey]||null},
     opp:{hp:opp.hp, m:opp.m, wins:opp.wins, handCount:opp.hand.length,
-         poisonLeft:opp.poisonLeft, locked:!!st.plays[oppKey]},
+         poisonLeft:opp.poisonLeft, bleedLeft:opp.bleedLeft||0, burnLeft:opp.burnLeft||0, locked:!!st.plays[oppKey]},
     rounds: st.rounds.filter(r=>r.n>after).map(r=>({
       n:r.n, w:r.w, plays:{me:r.plays[myPlayKey], opp:r.plays[oppKey]},
       ev:stripReads(r.ev, mySide==="s1"?1:2),
@@ -207,6 +214,13 @@ async function handle(req){
   if(req.method==="GET" && (p==="/" || p==="/index.html")){
     const bin = atob(GAME_B64); const bytes = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
     return new Response(bytes, {headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
+  }
+  if(req.method==="GET" && p.startsWith("/sfx/bank/")){
+    const name = p.slice("/sfx/bank/".length);
+    if(!/^[a-z0-9_]{3,32}$/.test(name)) return new Response("bad name", {status:400});
+    const v = await KV.get(name);
+    if(v==null) return new Response("missing", {status:404});
+    return new Response(v, {headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"public, max-age=86400, immutable"}});
   }
   if(!p.startsWith("/api/")) return new Response("Not found", {status:404});
   let b = {};
@@ -486,6 +500,8 @@ async function handle(req){
     const cost = playCost({main, sups});
     if(cost > S.energy) return bad("Not enough energy.");
     st.plays[side] = {main, sups};
+    const other = side==="s1" ? "s2" : "s1";
+    if(!st.plays[other]) st.deadline = Math.min(st.deadline, now()+PICK_WINDOW);
     await KV.put("ms/"+st.id, JSON.stringify(st), {expirationTtl:7200});
     if(st.plays.s1 && st.plays.s2) await resolveNow(st);
     return j({locked:true, deadline:st.deadline, resolved:!!(st.plays.s1&&st.plays.s2)});
@@ -498,8 +514,8 @@ async function handle(req){
     const st = await getMatchState(mid);
     if(!st) return bad("Duel not found.",404);
     const mySide = me.id===m.p1 ? "s1" : "s2";
-    if(!st.finished && !st.plays[mySide] && now()>st.deadline){
-      st.plays[mySide] = autoPlay(st[mySide]);
+    if(!st.finished && now()>st.deadline){
+      for(const sd of ["s1","s2"]){ if(!st.plays[sd]) st.plays[sd] = autoPlay(st[sd]); }
     }
     if(!st.finished && st.plays.s1 && st.plays.s2) await resolveNow(st);
     return j(matchView(st, mySide, after));

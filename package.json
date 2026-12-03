@@ -1,0 +1,16 @@
+{
+  "name": "deadlock",
+  "version": "1.0.0",
+  "description": "A 1v1 mind-game duel arena. Six stances, blind lock-in, first to 3 of 5. Outread your rival: Strikes break Feints, Feints bait Lunges, Guards punish the straightforward, Breaks shatter a loaded Guard, Dashes move for free.",
+  "main": "duel3.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@sparticuz/chromium": "^126.0.0",
+    "puppeteer-core": "^22.15.0"
+  }
+}

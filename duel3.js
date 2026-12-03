@@ -29,6 +29,25 @@ const ART = {
   PHOENIX:{g:"\u2600", bg:"linear-gradient(160deg,#4a2605,#160c06)"},
   RECK_SEAL:{g:"\u25C8", bg:"linear-gradient(160deg,#4a1a05,#160906)"},
   BLADE_STORM:{g:"\u2734", bg:"linear-gradient(160deg,#451205,#160606)"},
+  THRUST:{g:"\u27B3", bg:"linear-gradient(160deg,#3a2408,#120a06)"},
+  CLEAVE:{g:"\u271C", bg:"linear-gradient(160deg,#421a08,#140a06)"},
+  FOCUS:{g:"\u25CE", bg:"linear-gradient(160deg,#33281a,#100c08)"},
+  EMBER_RUSH:{g:"\u2726", bg:"linear-gradient(160deg,#3a2c12,#130d06)"},
+  SURGE:{g:"\u21E7", bg:"linear-gradient(160deg,#33281a,#100c08)"},
+  SECOND_WIND:{g:"\u271A", bg:"linear-gradient(160deg,#123148,#070d14)"},
+  WEIGHT_OF_STEEL:{g:"\u27A4", bg:"linear-gradient(160deg,#12314a,#070e14)"},
+  REND:{g:"\u2749", bg:"linear-gradient(160deg,#123148,#070d14)"},
+  IGNITE:{g:"\u2737", bg:"linear-gradient(160deg,#451205,#160606)"},
+  STAGGER:{g:"\u292B", bg:"linear-gradient(160deg,#12314a,#070e14)"},
+  EMBER_WARD:{g:"\u25C8", bg:"linear-gradient(160deg,#14304a,#070d14)"},
+  THORN_MAIL:{g:"\u2748", bg:"linear-gradient(160deg,#153a1c,#071409)"},
+  SUNDER:{g:"\u2301", bg:"linear-gradient(160deg,#2a1245,#0d0616)"},
+  CHAIN_SLASH:{g:"\u221E", bg:"linear-gradient(160deg,#2a1245,#0d0616)"},
+  COUNTER_STANCE:{g:"\u21C4", bg:"linear-gradient(160deg,#2a1245,#0d0616)"},
+  VOID_STEP:{g:"\u25CC", bg:"linear-gradient(160deg,#22123a,#0b0616)"},
+  OVERWHELM:{g:"\u2261", bg:"linear-gradient(160deg,#2a1245,#0d0616)"},
+  BLOOD_PACT:{g:"\u2719", bg:"linear-gradient(160deg,#4a2605,#160c06)"},
+  EXECUTIONER:{g:"\u2715", bg:"linear-gradient(160deg,#4a1a05,#160906)"},
 };
 function newDuel(){ return {round:1, anim:null}; }
 const myIdx = () => G.match.side==="p1" ? 1 : 2;
@@ -109,6 +128,8 @@ function updateCardHud(view){
   const flag = (el, S2)=>{
     let h = "";
     if(S2.poisonLeft>0) h += `<i class="fl poison" title="poisoned">poison ${S2.poisonLeft}</i>`;
+    if(S2.bleedLeft>0) h += `<i class="fl bleed" title="bleeding">bleed ${S2.bleedLeft}</i>`;
+    if(S2.burnLeft>0) h += `<i class="fl burn" title="burning">burn ${S2.burnLeft}</i>`;
     if(S2.adrenaline>0) h += `<i class="fl adr" title="adrenaline">+${S2.adrenaline} next</i>`;
     if(S2.phoenix) h += `<i class="fl phx" title="phoenix armed">phoenix</i>`;
     el.innerHTML = h;
@@ -121,7 +142,7 @@ function setRoundLabels(){
 }
 function setTimer(t){
   $("#rt").textContent = C.phase==="lock" ? Math.max(0,t).toFixed(1) : (C.phase==="resolve"?"\u2014":"\u2014");
-  $("#rt").classList.toggle("low", C.phase==="lock" && t<8);
+  $("#rt").classList.toggle("low", C.phase==="lock" && t<=10);
 }
 function startTimer(){
   clearInterval(C.timerIv);
@@ -163,7 +184,7 @@ function beginDuel(){
 function subtitle(){
   if(C.mode==="bot"){ const S=C.botMe,O=C.botOpp; if(S.wins===2&&O.wins===2) return "MATCH POINT FOR BOTH"; if(S.wins===2||O.wins===2) return "MATCH POINT"; }
   else { if(C.me.wins===2&&C.opp.wins===2) return "MATCH POINT FOR BOTH"; if(C.me.wins===2||C.opp.wins===2) return "MATCH POINT"; }
-  return C.round===1 ? "BUILD YOUR PLAY \u00B7 READ YOUR RIVAL" : "45 SECONDS. BUILD YOUR PLAY.";
+  return C.round===1 ? "BUILD YOUR PLAY \u00B7 READ YOUR RIVAL" : "90 SECONDS. BUILD YOUR PLAY.";
 }
 function roundStart(){
   C.phase="lock"; C.sel=[]; C.myLocked=false; C.oppLocked=false;
@@ -176,7 +197,8 @@ function lockStanceFromPlay(){ /* noop, kept name-free */ }
 function autoLock(){
   const S = C.mode==="bot" ? C.botMe : C.me;
   let best=null, bc=-1;
-  for(const cid of new Set(S.hand)){ const c=CARDS[cid]; if(c && c.t==="stance" && c.c>bc){ bc=c.c; best=cid; } }
+  for(const cid of new Set(S.hand)){ const c=CARDS[cid]; if(c && c.t==="stance" && canAfford(cid) && c.c>bc){ bc=c.c; best=cid; } }
+  if(!best){ for(const cid of new Set(S.hand)){ const c=CARDS[cid]; if(c && c.t==="stance"){ best=cid; break; } } }
   if(!best) best = S.hand[0];
   C.sel=[best]; renderHand();
   lockIn(true);
@@ -235,7 +257,7 @@ function animateRound(res, plays, onDone){
   for(const s of (plays.opp.sups||[])) slotOpp.appendChild(cardEl(s,true));
   slotMe.classList.add("on"); slotOpp.classList.add("on");
   const cv=$("#cv"), W=cv.clientWidth, y=cv.clientHeight*0.74-55;
-  const windMap = {STRIKE:"whoosh", LUNGE:"swipe", DASH:"dashstep", BREAK:"slam"};
+  const windMap = {STRIKE:"whoosh", LUNGE:"swipe", DASH:"dashstep", BREAK:"slam", THRUST:"swipe", CLEAVE:"whoosh", FEINT:"dashstep"};
   if(windMap[a1]) AE.S[windMap[a1]]();
   if(a2!==a1 && windMap[a2]) setTimeout(()=>AE.S[windMap[a2]](), 120);
   const tot = {1:0,2:0};
@@ -251,7 +273,7 @@ function animateRound(res, plays, onDone){
       tot[x.side]+=x.v;
       if(x.chip){ AE.S.plate(); R.hitFx("clang", W/2, y); floatMsg(W/2+(sideMe?-60:60), y-40, "-"+x.v, sideMe); }
       else {
-        const map = {STRIKE:"hit", LUNGE:"hitH", BREAK:"slam"};
+        const map = {STRIKE:"hit", LUNGE:"hitH", BREAK:"slam", THRUST:"hitH", CLEAVE:"slam"};
         const ws = x.side===1?a1:a2;
         (AE.S[map[ws]]||AE.S.hit)();
         R.hitFx(x.v>=24?"slam":"hit", W/2, y);
@@ -261,6 +283,14 @@ function animateRound(res, plays, onDone){
       }
     }); t+=240; }
     else if(x.t==="ptick"){ seq.push(()=>{ floatMsg(W/2+(x.side===myIdx()?-60:60), y-70, "-6 poison", x.side===myIdx()); AE.S.hit(); }); t+=180; }
+    else if(x.t==="bltick"){ seq.push(()=>{ floatMsg(W/2+(x.side===myIdx()?-60:60), y-70, "-4 bleed", x.side===myIdx()); AE.S.hit(); }); t+=180; }
+    else if(x.t==="brtick"){ seq.push(()=>{ floatMsg(W/2+(x.side===myIdx()?-60:60), y-70, "-4 burn", x.side===myIdx()); AE.S.hit(); }); t+=180; }
+    else if(x.t==="ward"){ seq.push(()=>{ banner("WARDED", "the ember ward swallows it"); }); t+=240; }
+    else if(x.t==="thorns"){ seq.push(()=>{ floatMsg(W/2+(x.by===myIdx()?60:-60), y-40, "THORNS -"+x.v, x.by===myIdx()); AE.S.hit(); R.hitFx("hit", W/2, y); }); t+=240; }
+    else if(x.t==="bloodpact"){ seq.push(()=>{ floatMsg(W/2+(x.side===myIdx()?-60:60), y-70, "BLOOD PACT -10", x.side===myIdx()); AE.S.slam(); }); t+=220; }
+    else if(x.t==="exec"){ seq.push(()=>{ banner("EXECUTED", "the blade falls twice as hard"); }); t+=260; }
+    else if(x.t==="chain"){ seq.push(()=>{ floatMsg(W/2+(x.by===myIdx()?-60:60), y-40, "CHAIN -"+x.v, x.by===myIdx()); AE.S.hit(); R.hitFx("hit", W/2, y); }); t+=240; }
+    else if(x.t==="bleed"||x.t==="burn"){ seq.push(()=>{ floatMsg(W/2+(x.side===myIdx()?-60:60), y-70, x.t.toUpperCase()+" SET", x.side===myIdx()); }); t+=180; }
     else if(x.t==="rip"){ seq.push(()=>{ floatMsg(W/2+(x.by===myIdx()?60:-60), y-40, "RIPOSTE -"+x.v, x.by===myIdx()); AE.S.slam(); R.hitFx("hit", W/2, y); }); t+=260; }
     else if(x.t==="heal"){ seq.push(()=>{ floatMsg(W/2+(x.side===myIdx()?-60:60), y-70, "+"+x.v, true); }); t+=180; }
     else if(x.t==="reck"){ seq.push(()=>{ AE.S.reck(); R.hitFx("reck", W/2, y); banner(x.side===myIdx()?"RECKONING":"THEIR RECKONING", x.side===myIdx()?"your meter burns dry":"their meter burns dry"); }); t+=420; }
@@ -309,16 +339,58 @@ function botPlay(B, human){
     if(fin.length && rng()<0.6) main = fin[Math.floor(rng()*fin.length)];
   }
   if(!main) main = mains[Math.floor(rng()*mains.length)];
-  const sups=[];
-  const sharpen = uniq.filter(x=>x==="SHARPEN");
-  if(sharpen.length && ATK[main] && CARDS[main].c+CARDS.SHARPEN.c<=en && rng()<(id==="oracle"?0.9:0.45+0.15*diff)) sups.push("SHARPEN");
+  const sups = botSups(B, main, en, uniq, rng, smart);
   return {main, sups};
+}
+function botSups(B, main, en, uniq, rng, smart){
+  const sups=[]; const opp = C.botMe;
+  const has = x=>uniq.includes(x);
+  const atk = !!ATK[main];
+  const cand=[];
+  if(atk){
+    if(has("SHARPEN")) cand.push(["SHARPEN",2.2]);
+    if(has("WEIGHT_OF_STEEL")) cand.push(["WEIGHT_OF_STEEL",1.8]);
+    if(has("EXECUTIONER") && opp.hp<=35) cand.push(["EXECUTIONER",3]);
+    if(has("CHAIN_SLASH")) cand.push(["CHAIN_SLASH",1.6]);
+    if(has("TWIN_FANG")) cand.push(["TWIN_FANG",1.5]);
+    if(has("REND")) cand.push(["REND",1.5]);
+    if(has("POISONED_BLADE")) cand.push(["POISONED_BLADE",1.4]);
+    if(has("SECOND_SLICE")) cand.push(["SECOND_SLICE",1.3]);
+    if(has("IGNITE")) cand.push(["IGNITE",1.2]);
+    if(has("OVERWHELM") && B.m>=2) cand.push(["OVERWHELM",1.2+B.m*0.2]);
+    if(has("VAMPIRIC") && B.hp<75) cand.push(["VAMPIRIC",1.2]);
+  }
+  if(B.hp<55 && has("SECOND_WIND")) cand.push(["SECOND_WIND",2.4]);
+  if(B.hp<70 && has("RIPOSTE")) cand.push(["RIPOSTE",1.3]);
+  if(B.hp<70 && has("COUNTER_STANCE")) cand.push(["COUNTER_STANCE",1.3]);
+  if(B.hp<45 && has("VOID_STEP")) cand.push(["VOID_STEP",1.6]);
+  if(B.hp<45 && has("BULWARK")) cand.push(["BULWARK",1.4]);
+  if(B.hp<60 && has("THORN_MAIL")) cand.push(["THORN_MAIL",1.2]);
+  if(has("EMBER_WARD") && (opp.poisonLeft||opp.bleedLeft||opp.burnLeft)) cand.push(["EMBER_WARD",2]);
+  else if(has("EMBER_WARD")) cand.push(["EMBER_WARD",0.8]);
+  if(has("EMBER_RUSH")) cand.push(["EMBER_RUSH",1.4]);
+  if(has("FOCUS")) cand.push(["FOCUS",1.2]);
+  if(has("RECK_SEAL") && B.m>=3) cand.push(["RECK_SEAL",1.5]);
+  if(has("ADRENALINE")) cand.push(["ADRENALINE",1.0]);
+  if(has("SURGE")) cand.push(["SURGE",0.9]);
+  if(has("BLOOD_PACT") && B.hp>40) cand.push(["BLOOD_PACT",1.1]);
+  if(has("SIPHON")) cand.push(["SIPHON",0.8]);
+  if(has("READ")) cand.push(["READ",0.7]);
+  cand.sort((a,b)=>b[1]-a[1]);
+  let cost = CARDS[main].c;
+  for(const [cid,wgt] of cand){
+    if(sups.length>=2) break;
+    if(rng()>Math.min(1,wgt*smart)) continue;
+    if(cost+CARDS[cid].c<=en){ sups.push(cid); cost+=CARDS[cid].c; }
+  }
+  return sups;
 }
 /* ---------- live (worker-authoritative) ---------- */
 async function startOnlineMatch(matchId, side, seed){
   G.match = {id:matchId, side, seed};
   C.mode="live"; C.mid=matchId; C.mySide = side==="p1"?"s1":"s2";
   showScreen("scr-duel");
+  resetArena();
   showConn("THE ARENA OPENS", "drawing your hands");
   await loadLiveState();
   hideConn();
@@ -332,9 +404,9 @@ async function loadLiveState(){
 }
 function applyLiveView(v){
   C.me = {hp:v.me.hp, m:v.me.m, wins:v.me.wins, hand:v.me.hand, energy:v.me.energy,
-    poisonLeft:v.me.poisonLeft, adrenaline:v.me.adrenaline, phoenix:v.me.phoenix,
+    poisonLeft:v.me.poisonLeft, bleedLeft:v.me.bleedLeft||0, burnLeft:v.me.burnLeft||0, warded:!!v.me.warded, adrenaline:v.me.adrenaline, phoenix:v.me.phoenix,
     deck:v.me.deckLeft?new Array(v.me.deckLeft).fill("_"):[], disc:new Array(v.me.discLeft).fill("_")};
-  C.opp = {hp:v.opp.hp, m:v.opp.m, wins:v.opp.wins, poisonLeft:v.opp.poisonLeft, handCount:v.opp.handCount};
+  C.opp = {hp:v.opp.hp, m:v.opp.m, wins:v.opp.wins, poisonLeft:v.opp.poisonLeft, bleedLeft:v.opp.bleedLeft||0, burnLeft:v.opp.burnLeft||0, handCount:v.opp.handCount};
   C.deadline = v.deadline; C.round = v.round;
   if(v.finished){ C.finished=true; }
 }
@@ -376,6 +448,9 @@ async function handleLiveView(v){
     endDuel(v.winner===G.me.id);
     return;
   }
+  if(C.phase==="lock" && !C.myLocked && v.deadline && v.deadline!==C.deadline){
+    C.deadline = v.deadline; startTimer();
+  }
   applyLiveView(v);
   if(v.round > C.round){ C.round = v.round; roundStart(); }
   else if(v.me.locked && C.phase==="lock"){
@@ -413,7 +488,7 @@ function startBot(botId, diff){
   C.lastMains=[]; C.awardDone=false;
   C.botMe = freshSide(1, myDeck(), Math.random);
   C.botOpp = freshSide(2, myDeck(), Math.random);
-  showScreen("scr-duel"); resetDuelHud(); beginDuel();
+  showScreen("scr-duel"); resetArena(); resetDuelHud(); beginDuel();
 }
 function openBots(){
   AE.S.ui();
