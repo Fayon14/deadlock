@@ -242,7 +242,14 @@ h1,h2,.cz{font-family:'Cinzel',serif;letter-spacing:.08em}
 .rslot{display:flex;gap:8px;opacity:0;transform:translateY(-14px) scale(.8);transition:.35s cubic-bezier(.34,1.56,.64,1)}
 .rslot.on{opacity:1;transform:none}
 .rslot.me{margin-right:8px}.rslot:not(.me){margin-left:8px}
-.beatword{font-family:"Rajdhani",sans-serif;font-size:13px;font-weight:700;letter-spacing:.14em;color:#ffb347;text-transform:uppercase;max-width:180px;text-align:center}
+.beatword{position:relative;font-family:"Rajdhani",sans-serif;font-size:14px;font-weight:700;letter-spacing:.18em;color:#ffd9a0;text-transform:uppercase;max-width:240px;text-align:center;
+  padding:10px 16px;text-shadow:0 0 22px rgba(255,90,31,.5),0 1px 0 rgba(0,0,0,.6)}
+.beatword::before,.beatword::after{content:"";position:absolute;left:12%;right:12%;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,154,77,.55),transparent)}
+.beatword::before{top:0}
+.beatword::after{bottom:0}
+.beatword.pop{animation:beatpop .65s cubic-bezier(.2,.9,.25,1)}
+@keyframes beatpop{0%{opacity:0;transform:scale(1.28);filter:brightness(1.9)}60%{opacity:1;filter:brightness(1.25)}100%{transform:scale(1);filter:brightness(1)}}
 #handbar{display:flex;align-items:center;gap:10px;padding:10px 14px 14px;background:linear-gradient(0deg,rgba(10,7,5,.94),rgba(10,7,5,.5));border-top:1px solid #3a2a1c;position:relative;z-index:8}
 .pile{flex:none;width:34px;height:46px;border-radius:4px;background:linear-gradient(160deg,#2a1a12,#120b08);border:1px solid #3a2a1c;display:grid;place-items:center;font-family:"Rajdhani",sans-serif;font-size:13px;font-weight:700;color:#9a7a4a;position:relative}
 .pile::after{content:"";position:absolute;inset:0;border-radius:4px;box-shadow:2px 2px 0 #0006,4px 4px 0 #0004;transform:translate(3px,-3px);z-index:-1;background:inherit}

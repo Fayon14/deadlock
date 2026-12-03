@@ -548,7 +548,7 @@ function animateRound(res, plays, onDone){
   /* sequence events with delays */
   let t = 700;
   const beat = ev.find(x=>x.t==="beat");
-  setTimeout(()=>{ if(beat){ $("#beatword").textContent = beat.label.toUpperCase(); AE.S.ui(); } }, t);
+  setTimeout(()=>{ if(beat){ const bw=$("#beatword"); bw.textContent = beat.label.toUpperCase(); bw.classList.remove("pop"); void bw.offsetWidth; bw.classList.add("pop"); AE.S.ui(); } }, t);
   t += 650;
   const seq = [];
   for(const x of ev){
