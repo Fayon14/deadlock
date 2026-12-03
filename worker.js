@@ -67,7 +67,7 @@ async function hashPw(pw, saltHex){
   const bits = await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt, iterations:100000}, key, 256);
   return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,"0")).join("");
 }
-const clean = (u) => ({id:u.id, username:u.disp||u.un, elo:u.elo, wins:u.wins, losses:u.losses, emblem:u.emblem||"ember", settings:u.settings||{}});
+const clean = (u) => ({id:u.id, username:u.disp||u.un, elo:u.elo, wins:u.wins, losses:u.losses, emblem:u.emblem||"ember", settings:u.settings||{}, ember:u.ember||0});
 
 async function auth(req){
   const h = req.headers.get("Authorization")||"";
@@ -94,6 +94,7 @@ async function finishMatch(m, winnerId){
     u.elo = side==="p1" ? e1 : e2;
     if(won) u.wins=(u.wins||0)+1; else u.losses=(u.losses||0)+1;
     u.lastM = m.id;
+    u.ember = (u.ember==null?250:u.ember) + (won?60:20);
     u.hist = (u.hist||[]);
     u.hist.unshift({mid:m.id, opp: side==="p1"?m.n2:m.n1, won, delta: side==="p1"?d1:d2, at:now()});
     u.hist = u.hist.slice(0,8);
@@ -112,9 +113,20 @@ async function finishMatch(m, winnerId){
 
 
 /* ===== v3 card duel: persistent match state ===== */
+function loadCol(me){
+  if(!me.col){ const c0={}; for(const c of STARTER) c0[c]=(c0[c]||0)+1; me.col={cards:c0, deck:STARTER.slice()}; }
+  if(me.ember==null) me.ember=250;
+  return me.col;
+}
+function saveUser(u){ return Promise.all([KV.put("u/"+u.un, JSON.stringify(u)), KV.put("u/byid/"+u.id, JSON.stringify(u))]); }
+function rollRarity(w){ let r=Math.random()*100, acc=0; for(const k of ["common","rare","epic","legendary"]){ acc+=(w[k]||0); if(r<acc) return k; } return "common"; }
 function validDeck(user){
-  const d = (user && user.deck) || [];
-  return Array.isArray(d) && d.length>=DECK_MIN && d.every(c=>CARDS[c]) ? d.slice() : STARTER.slice();
+  const d = (user && user.col && user.col.deck) || [];
+  if(!Array.isArray(d) || d.length<DECK_MIN || !d.every(c=>CARDS[c])) return STARTER.slice();
+  const cnt={}; for(const c of d) cnt[c]=(cnt[c]||0)+1;
+  const own=(user.col&&user.col.cards)||{};
+  for(const c in cnt){ if(cnt[c]>2 || cnt[c]>(own[c]||0)) return STARTER.slice(); }
+  return d.slice();
 }
 function autoPlay(S){
   let best=null, bc=-1;
@@ -208,7 +220,8 @@ async function handle(req){
     const ex = await KV.get("u/"+lc);
     if(ex) return bad("That name is already carved into the arena.");
     const uid = id(16), salt = id(16), hash = await hashPw(pw, salt);
-    const user = {id:uid, un:lc, disp:u, hash, salt, elo:1000, wins:0, losses:0, emblem:"ember", settings:{}, created:now(), lastM:null, hist:[]};
+    const col0 = {}; for(const c of STARTER) col0[c]=(col0[c]||0)+1;
+    const user = {id:uid, un:lc, disp:u, hash, salt, elo:1000, wins:0, losses:0, emblem:"ember", settings:{}, created:now(), lastM:null, hist:[], ember:250, col:{cards:col0, deck:STARTER.slice()}};
     await KV.put("u/"+lc, JSON.stringify(user));
     await KV.put("u/byid/"+uid, JSON.stringify(user));
     const tok = id(32);
@@ -400,7 +413,8 @@ async function handle(req){
   if(p==="/api/me" && req.method==="GET"){
     const me = await auth(req); if(!me) return j({signedIn:false});
     const history = (me.hist||[]).map(h=>({winner:h.won?(me.disp||me.un):h.opp, won:h.won, delta:h.delta, at:h.at}));
-    return j({signedIn:true, profile:clean(me), history});
+    const col = await loadCol(me); await saveUser(me);
+    return j({signedIn:true, profile:clean(me), history, col:{cards:col.cards, deck:col.deck, ember:me.ember}});
   }
   if(p==="/api/settings" && req.method==="POST"){
     const me = await auth(req); if(!me) return bad("Not signed in.",401);
@@ -411,6 +425,49 @@ async function handle(req){
     return j({ok:true});
   }
 
+  if(p==="/api/collection" && req.method==="GET"){
+    const me = await auth(req); if(!me) return bad("Not signed in.",401);
+    const col = await loadCol(me); await saveUser(me);
+    return j({ember:me.ember, cards:col.cards, deck:col.deck});
+  }
+  if(p==="/api/buy_pack" && req.method==="POST"){
+    const me = await auth(req); if(!me) return bad("Not signed in.",401);
+    const col = await loadCol(me);
+    const def = PACKS[String(b.pack||"")]; if(!def) return bad("Unknown pack.");
+    if((me.ember||0) < def.cost) return bad("Not enough ember. Win duels to earn more.");
+    me.ember -= def.cost;
+    const pools = {common:[], rare:[], epic:[], legendary:[]};
+    for(const k in CARDS) pools[CARDS[k].r].push(k);
+    const rolls=[];
+    for(let i=0;i<def.n;i++) rolls.push(rollRarity(def.w));
+    if(def.g && !rolls.some(r=>r==="epic"||r==="legendary")) rolls[0] = Math.random()<0.78?"epic":"legendary";
+    const out=[];
+    for(const r of rolls){ const pool=pools[r]; const cid=pool[Math.floor(Math.random()*pool.length)]; col.cards[cid]=(col.cards[cid]||0)+1; out.push(cid); }
+    await saveUser(me);
+    return j({ember:me.ember, pulled:out, cards:col.cards});
+  }
+  if(p==="/api/deck" && req.method==="POST"){
+    const me = await auth(req); if(!me) return bad("Not signed in.",401);
+    const col = await loadCol(me);
+    const d = Array.isArray(b.deck)?b.deck.map(x=>String(x)):[];
+    if(d.length<DECK_MIN) return bad("A deck needs at least 12 cards.");
+    if(!d.every(c=>CARDS[c])) return bad("Unknown card in deck.");
+    const cnt={}; for(const c of d) cnt[c]=(cnt[c]||0)+1;
+    for(const c in cnt){
+      if(cnt[c]>2) return bad("Two copies max of any card.");
+      if(cnt[c] > (col.cards[c]||0)) return bad("You don't own that many copies of "+CARDS[c].n+".");
+    }
+    col.deck = d.slice(); await saveUser(me);
+    return j({ok:true, deck:col.deck});
+  }
+  if(p==="/api/award" && req.method==="POST"){
+    const me = await auth(req); if(!me) return bad("Not signed in.",401);
+    await loadCol(me);
+    const win = !!b.win;
+    me.ember = (me.ember||0) + (win?25:8);
+    await saveUser(me);
+    return j({ember:me.ember});
+  }
   if(p==="/api/lock" && req.method==="POST"){
     const me = await auth(req); if(!me) return bad("Not signed in.",401);
     const m = await KV.get("mat/"+b.matchId, "json");

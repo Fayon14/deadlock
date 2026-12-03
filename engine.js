@@ -170,3 +170,11 @@ function resolveRound(s1, s2, p1, p2, rng){
     return {ev, w, ko, e1: mm?null:e1, e2: mm?null:e2};
   }
 }
+
+/* ===== v3.1 forge: card packs ===== */
+const PACKS = {
+  blade:{key:"blade", name:"BLADE PACK", cost:120, n:3, w:{common:64, rare:24, epic:10, legendary:2}, g:0,
+    d:"Three cards from the armory. A slim chance at a legendary."},
+  reckoning:{key:"reckoning", name:"RECKONING PACK", cost:300, n:5, w:{common:48, rare:28, epic:17, legendary:7}, g:1,
+    d:"Five cards, at least one epic or better. The warden's own stash."},
+};

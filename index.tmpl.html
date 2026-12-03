@@ -19,6 +19,8 @@
     <nav class="menu">
       <button class="btn primary" id="m-duel">Enter the arena <span class="k">LIVE</span></button>
       <button class="btn" id="m-practice">Practice duel <span class="k">BOT</span></button>
+      <button class="btn" id="m-shop">The forge <span class="k">PACKS</span></button>
+      <button class="btn" id="m-deck">Your deck</button>
       <button class="btn ghost" id="m-ladder">Rankings</button>
       <button class="btn ghost" id="m-settings">Settings</button>
       <button class="btn ghost" id="m-patch">Patch notes</button>
@@ -118,6 +120,27 @@
   <div class="sub">v2.0.0-dev</div>
   <div id="patchbody" class="patchbody">nothing logged yet. patch notes start at release.</div>
   <button class="btn ghost" style="margin-top:18px" id="btn-patch-back">Back</button>
+</section>
+
+<section id="scr-shop" class="screen">
+  <h2 class="cz">THE FORGE</h2>
+  <div class="sub">forge ember into new blades. every duel earns more.</div>
+  <div class="emberline"><span class="emberbig" id="shop-ember">◆ 0</span></div>
+  <div id="packrow"></div>
+  <button class="btn ghost" style="margin-top:18px" id="btn-shop-deck">Arrange your deck</button>
+  <button class="btn ghost" style="margin-top:8px" id="btn-shop-back">Back</button>
+</section>
+
+<div id="packopen"><div id="packreveal"></div><div class="packhint">tap anywhere to close</div></div>
+
+<section id="scr-deck" class="screen">
+  <h2 class="cz">YOUR DECK</h2>
+  <div class="sub" id="deckcount">12 cards · two copies max</div>
+  <div id="deckstrip"></div>
+  <div class="decksave"><button class="btn primary" id="btn-deck-save" disabled>SAVE DECK</button><span id="deckmsg"></span></div>
+  <h3 class="cz" style="margin-top:26px">COLLECTION</h3>
+  <div id="collgrid"></div>
+  <button class="btn ghost" style="margin-top:18px" id="btn-deck-back">Back</button>
 </section>
 
 <div class="modal" id="auth">

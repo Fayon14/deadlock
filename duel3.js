@@ -410,9 +410,9 @@ function startBot(botId, diff){
   C.mode="bot"; C.botId=botId; C.botDiff=diff||1; G.mode="bot";
   G.match={id:null, side:"p1", seed:"deadlock"};
   G.opp={username:BOTS[botId].name, elo:1000};
-  C.lastMains=[];
-  C.botMe = freshSide(1, STARTER.slice(), Math.random);
-  C.botOpp = freshSide(2, STARTER.slice(), Math.random);
+  C.lastMains=[]; C.awardDone=false;
+  C.botMe = freshSide(1, myDeck(), Math.random);
+  C.botOpp = freshSide(2, myDeck(), Math.random);
   showScreen("scr-duel"); resetDuelHud(); beginDuel();
 }
 function openBots(){

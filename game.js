@@ -607,7 +607,15 @@ function endDuel(iWon){
   bumpStreak(iWon);
   const d = G.duel;
   setTimeout(()=>showEnd(iWon), 1400);
-  if(C.mode==="bot"){ AE.S[iWon?"win":"lose"](); return; }
+  if(C.mode==="bot"){
+    AE.S[iWon?"win":"lose"]();
+    if(G.token && !C.awardDone){ C.awardDone=true;
+      API.call("/api/award",{win:!!iWon},"POST").then(r=>{
+        if(r && r.ember!=null){ G.awardDelta = iWon?25:8; if(G.col) G.col.ember=r.ember; updateWhoami(); }
+      }).catch(()=>{});
+    }
+    return;
+  }
   refreshProfile();
 }
 
@@ -623,8 +631,8 @@ function startBot(botId, diff){
   G.match={id:null, side:"p1", seed:"deadlock"};
   G.opp={username:BOTS[botId].name, elo:1000};
   C.lastMains=[];
-  C.botMe = freshSide(1, STARTER.slice(), Math.random);
-  C.botOpp = freshSide(2, STARTER.slice(), Math.random);
+  C.botMe = freshSide(1, myDeck(), Math.random);
+  C.botOpp = freshSide(2, myDeck(), Math.random);
   showScreen("scr-duel"); resetDuelHud(); beginDuel();
 }
 function openBots(){
@@ -1000,7 +1008,7 @@ $("#a-go").onclick = async ()=>{
   $("#a-err").textContent="";
   try{
     const r = await API.call(authMode==="register"?"/api/register":"/api/login", {username:u, password:p});
-    saveTok(r.token); G.me=r.profile; updateWhoami();
+    saveTok(r.token); G.me=r.profile; updateWhoami(); refreshProfile();
     $("#auth").classList.remove("on");
     AE.ambient();
     toast(`The arena knows your name, ${r.profile.username}.`);
@@ -1010,10 +1018,11 @@ $("#a-go").onclick = async ()=>{
 };
 $("#a-pass").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#a-go").click(); });
 $("#a-user").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#a-pass").focus(); });
+function myDeck(){ return (G.col && Array.isArray(G.col.deck) && G.col.deck.length>=DECK_MIN) ? G.col.deck.slice() : STARTER.slice(); }
 function updateWhoami(){
   const w=$("#whoami");
   if(G.me){ w.classList.add("on"); $("#pip").textContent=G.me.username[0].toUpperCase();
-    $("#who").innerHTML=`<b>${G.me.username}</b> · ${G.me.elo} ${tierOf(G.me.elo).toLowerCase()}`; }
+    $("#who").innerHTML=`<b>${G.me.username}</b> · ${G.me.elo} ${tierOf(G.me.elo).toLowerCase()}${G.col?` · ◆${G.col.ember}`:""}`; }
   else { w.classList.remove("on"); }
 }
 
@@ -1104,6 +1113,7 @@ async function showEnd(iWon){
     `<span><b>${Math.max(0,C.round-1)}</b> rounds</span>`+
     `<span><b>${Math.max(0,Math.round(myS.hp))}</b> hp left</span>`+
     `<span><b>${opS.wins}</b> rounds they took</span>`;
+  if(G.awardDelta){ $("#matchstats").innerHTML += `<span><b>+${G.awardDelta}</b> ◆ earned</span>`; G.awardDelta=0; }
 const before = G.me ? G.me.elo : null;
   if(G.mode==="bot"){
     $("#eloline").innerHTML = `practice duel — no rank at stake. beat THE WARDEN in a real arena to earn it.`;
@@ -1120,7 +1130,11 @@ const before = G.me ? G.me.elo : null;
 }
 async function refreshProfile(){
   if(!G.token) return;
-  try{ const r=await API.call("/api/me",undefined,"GET"); if(r.signedIn){ G.me=r.profile; updateWhoami(); } }catch(e){}
+  try{ const r=await API.call("/api/me",undefined,"GET"); if(r.signedIn){
+    G.me=r.profile; G.col=r.col||{ember:0,cards:{},deck:STARTER.slice()}; updateWhoami();
+    if(typeof renderShop==="function") renderShop();
+    if(typeof renderDeckEditor==="function") renderDeckEditor();
+  } }catch(e){}
 }
 $("#btn-rematch").onclick = ()=>{
   if(G.mode==="bot"){ startBot(G.botId, G.botDiff); return; }
@@ -1189,8 +1203,10 @@ addEventListener("keydown",e=>{
   addEventListener("pointerdown",()=>{ AE.ensure(); AE.ambient(); },{once:true});
   if(G.token){
     try{ const r=await API.call("/api/me",undefined,"GET");
-      if(r.signedIn){ G.me=r.profile; updateWhoami(); }
+      if(r.signedIn){ G.me=r.profile; G.col=r.col||{ember:0,cards:{},deck:STARTER.slice()}; updateWhoami(); }
       else { saveTok(null); }
     }catch(e){}
   }
 })();
+
+/*__SHOP__*/

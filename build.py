@@ -2,7 +2,8 @@
 import base64, pathlib
 d = pathlib.Path(__file__).parent
 engine = (d/"engine.js").read_text()
-game = (d/"game.js").read_text().replace("/*__ENGINE__*/", engine)
+shop = (d/"shop.js").read_text()
+game = (d/"game.js").read_text().replace("/*__ENGINE__*/", engine).replace("/*__SHOP__*/", shop)
 html = (d/"index.tmpl.html").read_text()
 html = html.replace("{{CSS}}", (d/"style.css").read_text())
 html = html.replace("{{JS}}", game)
